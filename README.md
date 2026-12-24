@@ -94,6 +94,7 @@ This is an independent tool, not affiliated with or endorsed by any project name
 
 ## Related
 
+- https://github.com/0xelitesystem/size-suffix-parser-differential
 - https://github.com/0xelitesystem/timestamp-format-parser-differential
 - https://github.com/0xelitesystem/version-range-translator
 - https://github.com/0xelitesystem/date-span-business-days
