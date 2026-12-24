@@ -1,0 +1,1379 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Duration String Unit Differential</title>
+<meta name="description" content="Type a duration such as 120, 5m or 1M and see how long ten named settings in jsonwebtoken, nginx, PostgreSQL, systemd, HAProxy, Docker, Prometheus, GNU timeout, Spring Boot and Elasticsearch each wait, and which ones refuse it.">
+<link rel="canonical" href="https://0xelitesystem.github.io/duration-string-unit-differential/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Duration String Unit Differential">
+<meta property="og:description" content="One duration string, ten settings. 120 is 2 minutes to nginx, 120 ms to PostgreSQL, and a jsonwebtoken token that is already expired.">
+<meta property="og:url" content="https://0xelitesystem.github.io/duration-string-unit-differential/">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Duration String Unit Differential","applicationCategory":"DeveloperApplication","operatingSystem":"Any (browser)","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"url":"https://0xelitesystem.github.io/duration-string-unit-differential/","author":{"@type":"Person","name":"0xelitesystem","url":"https://elitesystem.ai"}}
+</script>
+<style>
+/* Text tokens clear 4.5:1 on --bg, --panel and --code in both themes (WCAG 2.x
+   relative luminance, computed). --muted is a border token, never a text colour. */
+:root {
+  color-scheme: light;
+  --bg: #ebebeb; --panel: #ffffff; --code: #dedede;
+  --ink: #0a0a0a; --ink-soft: #3f3f3f; --accent: #2d6b00;
+  --ok: #1a6127; --warn: #844a00; --err: #a02a12; --info: #0f4f7a;
+  --muted: #636363;
+  --mono: ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --bg: #0a0a0a; --panel: #141414; --code: #1c1c1c;
+    --ink: #ebebeb; --ink-soft: #bdbdbd; --accent: #d4ff3a;
+    --ok: #7ee08a; --warn: #f0c674; --err: #ff9b8a; --info: #8fd3ff;
+    --muted: #8f8f8f;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; padding: 0 1rem 2.5rem; background: var(--bg); color: var(--ink); font: 16px/1.5 var(--sans); }
+.wrap { max-width: 66rem; margin: 0 auto; }
+h1 { font-size: 1.7rem; line-height: 1.2; margin: 1.5rem 0 .35rem; }
+h2 { font-size: 1.2rem; margin: 1.6rem 0 .5rem; }
+p { margin: .5rem 0; }
+.soft { color: var(--ink-soft); }
+a { color: var(--accent); }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+code { font-family: var(--mono); font-size: .92em; overflow-wrap: anywhere; }
+.panel { background: var(--panel); border: 1px solid var(--muted); border-radius: 6px; padding: .9rem; margin: .8rem 0; }
+label { display: block; font-weight: 600; margin-bottom: .3rem; }
+input { width: 100%; min-height: 48px; font-family: var(--mono); font-size: 1.3rem; color: var(--ink); background: var(--code); border: 1px solid var(--muted); border-radius: 4px; padding: .4rem .7rem; }
+.examples { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .7rem; }
+button { font: 600 .95rem var(--mono); color: var(--ink); background: var(--code); border: 1px solid var(--muted); border-radius: 4px; min-height: 44px; min-width: 44px; padding: .3rem .8rem; cursor: pointer; }
+button:hover { border-color: var(--accent); }
+#headline { font-size: 1.15rem; font-weight: 700; margin: 0 0 .4rem; }
+#groups { margin: 0; padding-left: 1.2rem; }
+#groups li { margin: .25rem 0; }
+#headline, #groups li, #results td { overflow-wrap: anywhere; }
+table { border-collapse: collapse; width: 100%; background: var(--panel); }
+th, td { text-align: left; vertical-align: top; padding: .5rem .6rem; border: 1px solid var(--muted); }
+thead th { background: var(--code); }
+.num { font-family: var(--mono); font-weight: 700; overflow-wrap: anywhere; }
+.st { display: block; font-size: .85rem; font-weight: 700; }
+.ok { color: var(--ok); } .warn { color: var(--warn); } .err { color: var(--err); } .info { color: var(--info); }
+.scroll { overflow-x: auto; }
+#sources { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; column-gap: 1.4rem; }
+#sources a { display: inline-flex; align-items: center; min-height: 44px; }
+#matrix td { font-family: var(--mono); font-size: .85rem; white-space: nowrap; }
+#matrix th { white-space: nowrap; }
+summary { cursor: pointer; font-weight: 600; min-height: 44px; padding: .6rem 0; }
+@media (min-width: 721px) { #results th code { white-space: nowrap; } }
+@media (max-width: 720px) {
+  #results thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  #results, #results caption, #results tbody, #results tr, #results td, #results th { display: block; border: 0; }
+  #results { background: none; }
+  #results tr { background: var(--panel); border: 1px solid var(--muted); border-radius: 6px; margin: .6rem 0; padding: .4rem .2rem; }
+  #results td, #results th { padding: .2rem .6rem; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+<h1>Duration String Unit Differential</h1>
+<p class="soft">Type a duration and see how long ten named settings each wait. In jsonwebtoken, <code>expiresIn: "120"</code> is a string, so it means 120 ms. That is rounded down to whole seconds, and the token expires in the second it is issued. The number <code>120</code>, without quotes, would be 120 seconds.</p>
+</header>
+<main>
+<div class="panel">
+<label for="dur">Duration string</label>
+<input id="dur" type="text" value="120" maxlength="40" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="hint">
+<p class="soft" id="hint">Upper and lower case matter. Ordinary spaces at either end are removed. The text is read as one value, as if it were in quotes.</p>
+<div class="examples" id="examples" role="group" aria-label="Examples"></div>
+</div>
+<div class="panel" aria-live="polite">
+<p id="headline"></p>
+<ul id="groups"></ul>
+</div>
+<section id="detail">
+<h2>Each system, one setting</h2>
+<table id="results" role="table">
+<caption class="soft" style="text-align:left;padding-bottom:.4rem">What the parser reads, and what the setting then does with it. A system can still apply other limits of its own.</caption>
+<thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">System and setting</th><th scope="col" role="columnheader">Waits for</th><th scope="col" role="columnheader">Why</th></tr></thead>
+<tbody id="rows" role="rowgroup"></tbody>
+</table>
+</section>
+<h2>Common spellings side by side</h2>
+<p class="soft">Worked out by the same code as above. "no" means the string is refused or the line is ignored. A star marks a value read with a warning.</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Common spellings side by side"><table id="matrix"></table></div>
+<h2>How this was checked</h2>
+<p>Each row follows the parser's published source code, written again from its rules. <span id="checked">On 23 December 2026 the projects' own parser functions were run on 754 test strings, and this page gave the same answer in all 7,521 comparisons. In 1,779 of them the answer was a value, and in the rest the string was refused. Another 19 were left out because the page cannot give a fixed answer for them.</span> GNU timeout rounds its number a little, so its values count as equal within one part in 10<sup>15</sup> or one nanosecond. What a setting does afterwards, such as treating 0 as no limit, was read in each project's source or documentation. The complete servers were not run.</p>
+<details><summary>Self test</summary>
+<p id="selftest"></p>
+</details>
+<h2>Sources</h2>
+<ul id="sources"></ul>
+<p class="soft">Independent tool, not affiliated with or endorsed by any project named here. Rules read on 22 December 2026 from each project's main branch, and from release 2.1.3 of the ms package, so an older release can differ. Answers are for 64-bit builds. Everything runs in your browser and nothing you type is sent anywhere.</p>
+</main>
+</div>
+<script>
+/* PARSERS-START */
+var Parsers = (function () {
+  "use strict";
+  var U64 = (1n << 64n) - 1n, I64 = (1n << 63n) - 1n;
+  /* Every length is kept as a whole number of nanoseconds. */
+  var US = 1000n, MS = 1000000n, S = 1000000000n, MIN = 60n * S, H = 60n * MIN, D = 24n * H, W = 7n * D;
+
+  function ok(ns, why) { return { st: "ok", ns: ns, why: why }; }
+  function warn(ns, label, why) { return { st: "warn", ns: ns, label: label, why: why }; }
+  function no(why) { return { st: "refused", ns: null, why: why }; }
+  function ignored(why) { return { st: "ignored", ns: null, why: why }; }
+  function na(why) { return { st: "na", ns: null, why: why }; }
+  function has(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
+  function digitsAt(s, i) { var j = i; while (j < s.length && s[j] >= "0" && s[j] <= "9") { j++; } return s.slice(i, j); }
+  /* What Java trim() removes: a plain space and the control characters, not a non-breaking space. */
+  function javaTrim(s) { return s.replace(/^[\x00-\x20]+|[\x00-\x20]+$/g, ""); }
+  /* Nearest whole number, ties to even, as C rint() does. */
+  function rint(x) { var f = Math.floor(x), d = x - f; return d < 0.5 ? f : d > 0.5 ? f + 1 : (f % 2 === 0 ? f : f + 1); }
+
+  /* jsonwebtoken: a string goes through the ms package, then the end time is rounded down to a whole second.
+     ISSUED stands in for the clock, because the library adds the length to the time of issue before rounding. */
+  var ISSUED = 1782086400, WORDS = {};
+  [["", 1], ["ms msec msecs millisecond milliseconds", 1], ["s sec secs second seconds", 1000], ["m min mins minute minutes", 60000],
+    ["h hr hrs hour hours", 3600000], ["d day days", 86400000], ["w week weeks", 604800000], ["y yr yrs year years", 31557600000]]
+    .forEach(function (g) { g[0].split(" ").forEach(function (u) { WORDS[u] = g[1]; }); });
+  function jsonwebtoken(s) {
+    var fail = " sign() fails and makes no token.";
+    var m = /^(-?(?:\d+|\d*\.\d+)) *([a-z]*)$/i.exec(s);
+    if (!m) { return no("Only one number and one unit are allowed, with no plus sign, exponent or 0x." + fail); }
+    var u = m[2].toLowerCase();
+    if (!has(WORDS, u)) { return no("Unknown unit. It takes ms, s, m, h, d, w, y and their long names, but no month." + fail); }
+    var ms = Number(m[1]) * WORDS[u], added = Math.floor(ISSUED + ms / 1000) - ISSUED;
+    var r = ok(BigInt(added) * S, u === "" ? "A string with no unit is milliseconds, so this is " + ms + " ms." + (/^(0|-?[1-9]\d{0,14})$/.test(s) ? " The number " + s + ", without quotes, would be " + s + (s === "1" || s === "-1" ? " second." : " seconds.") : "")
+      : u === "m" && m[2] === "M" ? "Case is ignored, so M is minutes, the same as m." : "Case is ignored, and long names such as minutes work too.");
+    if (ms % 1000 !== 0) { r.why += " The end time is rounded down to a whole second."; }
+    return r;
+  }
+
+  /* nginx, for a setting kept in milliseconds: parts in falling order, whole numbers, no unit means seconds. */
+  function nginx(s) {
+    var bad = " nginx refuses the configuration.", UNITS = { w: [3, W], d: [4, D], h: [5, H], m: [6, MIN], s: [7, S], ms: [8, MS] };
+    var i = 0, step = 2, total = 0n, value = 0n, any = false;
+    while (i < s.length) {
+      var d = digitsAt(s, i);
+      if (d !== "") { value = BigInt(d); any = true; i += d.length; if (value > I64) { return no("Too large." + bad); } if (i >= s.length) { break; } }
+      var c = s[i], u;
+      if (c === "M" || c === "y") {
+        return no((c === "M" ? "M is a month of 30 days in nginx" : "y is a year of 365 days in nginx") + ", but only in settings kept in whole seconds, such as ssl_session_timeout. This one is kept in milliseconds." + bad);
+      }
+      if (c === " ") { if (step >= 7) { return no("Text is left over after the seconds." + bad); } u = [9, S]; i++; }
+      else {
+        var name = s.slice(i, i + 2) === "ms" ? "ms" : c;
+        if (!has(UNITS, name)) { return no((c === "." ? "Decimals are not allowed." : "Unknown unit. This setting takes ms, s, m, h, d and w, in lower case.") + bad); }
+        u = UNITS[name]; i += name.length;
+        if (step === 9) { return no("A space ends a part, so the number before it is seconds, and no unit can come after it." + bad); }
+        if (step >= u[0]) { return no("The units are not in falling order, or one is used twice." + bad); }
+      }
+      step = u[0];
+      if (value > I64 / (u[1] / MS)) { return no("Too large." + bad); }
+      total += value * (u[1] / MS); value = 0n;
+      if (total > I64) { return no("Too large." + bad); }
+      while (s[i] === " ") { i++; }
+    }
+    if (!any) { return no("There is no number." + bad); }
+    if (value * 1000n > I64 || total + value * 1000n > I64) { return no("Too large." + bad); }
+    return ok((total + value * 1000n) * MS, /^\d+$/.test(s) ? "A bare number is seconds." : "Units go from large to small and case matters. A part with no unit is seconds.");
+  }
+
+  /* PostgreSQL: a number in several notations, then one unit in exact case. Kept as whole milliseconds. */
+  function postgres(s) {
+    var bad = " PostgreSQL refuses it.";
+    var m = /^[+-]?0x[0-9a-f]+/i.exec(s) || /^[+-]?0[0-7]*/.exec(s) || /^[+-]?\d+/.exec(s), v = 0, end = 0, base = "", why, i = -1;
+    if (/^[+-]?0b[01]/i.test(s)) { return na("Whether 0b starts a binary number depends on the C library PostgreSQL runs with."); }
+    if (m) {
+      end = m[0].length;
+      var body = m[0].replace(/^[+-]/, ""), oct = /^0[0-7]+$/.test(body);
+      v = Number(oct ? BigInt("0o" + body.slice(1)) : BigInt(body)); if (s[0] === "-") { v = -v; }
+      base = oct ? " A leading 0 makes the number octal." : /^0x/i.test(body) ? " 0x makes the number hexadecimal." : "";
+    }
+    if (s[end] === "." || s[end] === "e" || s[end] === "E") {
+      if (m && /^[+-]?0x/i.test(m[0])) { return na("Hexadecimal fractions are not worked out on this page."); }
+      m = /^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?/.exec(s);
+      if (!m) { return no("There is no number." + bad); }
+      v = Number(m[0]); end = m[0].length; base = "";
+      /* Below the smallest normal double the C library reports a range error, and PostgreSQL refuses the value. */
+      if (v !== 0 && Math.abs(v) < 2.2250738585072014e-308 || v === 0 && /[1-9]/.test(m[0].split(/e/i)[0]) || Math.abs(v) === Infinity) { return no("The number is too large or too small." + bad); }
+    }
+    if (!m) { return no("There is no number." + bad); }
+    var unit = s.slice(end).replace(/^[ \t\n\r\f\v]+/, "");
+    why = "A bare number is milliseconds." + base;
+    if (unit !== "") {
+      var names = ["d", "h", "min", "s", "ms", "us"], size = [86400000, 3600000, 60000, 1000, 1, 1 / 1000];
+      i = names.indexOf(unit);
+      if (i < 0) { return no((unit === "m" ? "m is not a unit here. Minutes are min." : "Unknown unit. PostgreSQL takes one of us, ms, s, min, h or d, in lower case.") + bad); }
+      why = "One unit is allowed, in lower case, and minutes are min." + base + (i > 2 || Number.isInteger(v) ? "" : " A decimal is first rounded to whole " + ["hours", "minutes", "seconds"][i] + ".");
+      v = v * size[i];
+      if (i > 2 && !Number.isInteger(v)) { why += " The result is rounded to whole milliseconds."; }
+      if (i < 5) { v = rint(v / size[i + 1]) * size[i + 1]; }
+    } else if (!Number.isInteger(v)) { why += " The result is rounded to whole milliseconds."; }
+    v = rint(v);
+    if (v < 0) { return no("The value cannot be negative." + bad); }
+    if (v > 2147483647) { return no("Too large. This setting stops at 2147483647 ms, about 24.8 days." + bad); }
+    return ok(BigInt(v) * MS, why);
+  }
+
+  /* systemd: any number of parts in any order, decimals allowed, no unit means seconds. Kept in microseconds. */
+  var SD = {};
+  [["us usec µs μs", 1n], ["ms msec", 1000n], ["s sec second seconds", 1000000n], ["m min minute minutes", 60000000n], ["h hr hour hours", 3600000000n],
+    ["d day days", 86400000000n], ["w week weeks", 604800000000n], ["M month months", 2629800000000n], ["y year years", 31557600000000n]]
+    .forEach(function (g) { g[0].split(" ").forEach(function (u) { SD[u] = g[1]; }); });
+  var SDLONG = Object.keys(SD).sort(function (a, b) { return b.length - a.length; });
+  function systemd(s) {
+    var bad = " systemd logs a warning and ignores the line, so this line sets no limit.", i = 0, sum = 0n, month = false, bare = false;
+    if (s === "infinity") { return { st: "ok", ns: null, text: "no limit", why: "The word infinity means no limit. It is the default." }; }
+    function gap() { var a = i; while (/[ \t\n\r]/.test(s[i] || "")) { i++; } return i > a; }
+    while (i < s.length) {
+      /* systemd skips spaces, tabs and line ends. The C number reader behind it also skips a vertical tab and a form feed, and reads -0 as 0. */
+      var pad = /^[\f\v][ \t\n\r\f\v]*(?=\+?\d|-0+(?!\d))-?/.exec(s.slice(i));
+      if (pad) { i += pad[0].length; }
+      if (s[i] === "-") { return ignored("A negative time is not allowed." + bad); }
+      if (s[i] === "+" && s[i + 1] >= "0" && s[i + 1] <= "9") { i++; }
+      var d = digitsAt(s, i), whole = BigInt(d || "0"), dec = null;
+      i += d.length;
+      if (whole > I64) { return ignored("Too large." + bad); }
+      if (s[i] === ".") { dec = digitsAt(s, i + 1); i += 1 + dec.length; }
+      else if (d === "") { return ignored("There is no number where one is expected." + bad); }
+      var spaced = gap(), rest = s.slice(i), unit = SDLONG.find(function (u) { return rest.startsWith(u); });
+      if (unit === undefined && !spaced && rest !== "") { return ignored("Unknown unit." + bad); }
+      var mul = unit === undefined ? 1000000n : SD[unit];
+      if (unit !== undefined) { i += unit.length; } else { bare = true; }
+      month = month || mul === SD.M;
+      if (whole >= U64 / mul || whole * mul >= U64 - sum) { return ignored("Too large." + bad); }
+      sum += whole * mul;
+      if (dec === "") { return ignored("There are no digits after the point." + bad); }
+      for (var q = 0, part = mul / 10n; dec !== null && q < dec.length; q++, part /= 10n) {
+        if (BigInt(dec[q]) * part >= U64 - sum) { return ignored("Too large." + bad); }
+        sum += BigInt(dec[q]) * part;
+      }
+      gap();
+    }
+    return ok(sum * US, month ? "Upper case M is a month here, counted as 30.4375 days. Lower case m is minutes." : /^\+?\d+$/.test(s) ? "A bare number is seconds."
+      : "Parts are added up in any order, and decimals are allowed." + (bare ? " A part with no unit is seconds." : ""));
+  }
+
+  /* HAProxy: whole number and one unit. Text after the unit is dropped with a warning. Rounded up to milliseconds. */
+  function haproxy(s) {
+    var bad = " HAProxy refuses the configuration.", d = digitsAt(s, 0), rest = s.slice(d.length);
+    if (d === "") { return no("The value has to start with a digit." + bad); }
+    var UNITS = { us: [1n, 1000n], ms: [1n, 1n], s: [1000n, 1n], m: [60000n, 1n], h: [3600000n, 1n], d: [86400000n, 1n] };
+    var unit = rest === "" ? "ms" : /^(us|ms)/.test(rest) ? rest.slice(0, 2) : rest[0];
+    if (!has(UNITS, unit)) { return no((unit === "." ? "Decimals are not allowed." : "Unknown unit. HAProxy takes us, ms, s, m, h or d, in lower case.") + bad); }
+    var f = UNITS[unit];
+    if (BigInt(d) * f[0] + f[1] > U64) { return na("So large that HAProxy's own 64-bit arithmetic wraps around."); }
+    var ms = (BigInt(d) * f[0] + f[1] - 1n) / f[1], left = rest.slice(unit.length);
+    if (ms > 2147483647n) { return no("Too large. HAProxy timers stop at 2147483647 ms, about 24.8 days." + bad); }
+    if (rest !== "" && left !== "") { return warn(ms * MS, "Partly dropped, with a warning", "HAProxy reads one number and one unit. It drops “" + left + "” with a warning, and says a later version will refuse it."); }
+    if (rest === "" && ms > 0n && ms < 100n) { return warn(ms * MS, "Accepted, with a warning", "A bare number is milliseconds. HAProxy warns that a value under 100 with no unit is suspiciously small."); }
+    return ok(ms * MS, rest === "" ? "A bare number is milliseconds." : unit === "us" ? "Rounded up to a whole millisecond." : "One whole number and one lower case unit.");
+  }
+
+  /* Go time.ParseDuration, used by Docker: every number needs a unit, decimals are fine, h is the largest unit. */
+  function docker(s) {
+    var bad = " Docker refuses the flag.", UNITS = { ns: 1n, us: US, "µs": US, "μs": US, ms: MS, s: S, m: MIN, h: H }, LIM = 1n << 63n;
+    var neg = s[0] === "-", i = neg || s[0] === "+" ? 1 : 0, sum = 0n;
+    if (s.slice(i) === "0") { return ok(0n, "0 is the only number allowed without a unit."); }
+    if (i >= s.length) { return no("There is no number." + bad); }
+    while (i < s.length) {
+      var d = digitsAt(s, i), f = "", v = BigInt(d || "0"); i += d.length;
+      if (s[i] === ".") { f = digitsAt(s, i + 1); i += 1 + f.length; }
+      if (d === "" && f === "") { return no("There is no number where one is expected." + bad); }
+      var j = i; while (j < s.length && s[j] !== "." && !(s[j] >= "0" && s[j] <= "9")) { j++; }
+      var u = s.slice(i, j); i = j;
+      if (u === "") { return no("The unit is missing. Every number needs one, so a bare number other than 0 is refused." + bad); }
+      if (!has(UNITS, u)) { return no((/^(d|w|M|y)$/.test(u) ? "There is no unit " + u + ". The largest unit is h." : "Unknown unit. It takes ns, us, ms, s, m and h, in lower case.") + bad); }
+      if (v > LIM / UNITS[u]) { return no("Too large." + bad); }
+      v *= UNITS[u];
+      var frac = 0n, scale = 1;
+      for (var q = 0; q < f.length && frac <= I64 / 10n; q++) { var next = frac * 10n + BigInt(f[q]); if (next > LIM) { break; } frac = next; scale *= 10; }
+      if (frac > 0n) { v += BigInt(Math.trunc(Number(frac) * (Number(UNITS[u]) / scale))); }
+      sum += v;
+      if (v > LIM || sum > LIM) { return no("Too large." + bad); }
+    }
+    if (neg && sum > 0n) { return no("The value cannot be negative." + bad); }
+    if (sum > I64) { return no("Too large." + bad); }
+    return ok(sum, "Every number needs a unit. Parts are added up, and decimals are allowed.");
+  }
+
+  /* Prometheus: whole numbers with units in falling order. */
+  function prometheus(s) {
+    var bad = " Prometheus refuses the configuration.", UNITS = { y: [1, 365n * D], w: [2, W], d: [3, D], h: [4, H], m: [5, MIN], s: [6, S], ms: [7, MS] };
+    if (s === "0") { return ok(0n, "0 is the only number allowed without a unit."); }
+    var i = 0, last = 0, sum = 0n;
+    while (i < s.length) {
+      var d = digitsAt(s, i); if (d === "") { return no("The value has to start with a digit." + bad); }
+      i += d.length;
+      var j = i; while (j < s.length && !(s[j] >= "0" && s[j] <= "9")) { j++; }
+      var u = s.slice(i, j); i = j;
+      if (u === "") { return no("The unit is missing. Every number needs one, so a bare number other than 0 is refused." + bad); }
+      if (!has(UNITS, u)) { return no((u[0] === "." ? "Decimals are not allowed." : u === "M" ? "There is no month." : "Unknown unit. It takes ms, s, m, h, d, w and y, in lower case.") + bad); }
+      if (UNITS[u][0] <= last) { return no("The units are not in falling order, or one is used twice." + bad); }
+      last = UNITS[u][0]; sum += BigInt(d) * UNITS[u][1];
+      if (sum > I64) { return no("Too large." + bad); }
+    }
+    return ok(sum, "Units go from large to small, with whole numbers. A year is 365 days.");
+  }
+
+  /* GNU timeout: a floating point number as the C library reads it, then at most one letter. */
+  function timeout(s) {
+    var bad = " timeout exits with status 125 and does not run the command.";
+    if (s[0] === "-") { return no("A leading hyphen is read as an option." + bad); }
+    var body = s.replace(/^\+/, ""), m = /^(infinity|inf)/i.exec(body), v, why = "Decimals and exponents are allowed.";
+    if (m) { v = Infinity; }
+    else if ((m = /^0x[0-9a-f]+/i.exec(body)) || /^0x\.[0-9a-f]/i.test(body)) {
+      if (!m || /^(\.|p[+-]?\d)/i.test(body.slice(m[0].length))) { return na("Hexadecimal fractions are not worked out on this page."); }
+      v = Number(BigInt(m[0])); why = "0x starts a hexadecimal number, so a final d is a digit and not days.";
+    } else {
+      m = /^(\d+\.?\d*|\.\d+)(e[+-]?\d+)?/i.exec(body);
+      if (!m) { return no("There is no number." + bad); }
+      v = Number(m[0]);
+    }
+    var u = body.slice(m[0].length), mul = { "": 1, s: 1, m: 60, h: 3600, d: 86400 };
+    if (!has(mul, u)) { return no((u.length > 1 ? "Only one letter can follow the number, so ms, min and a second part all fail." : "Unknown unit. It takes s, m, h or d, in lower case.") + bad); }
+    if (u === "" && /^\d+$/.test(body)) { why = "A bare number is seconds."; }
+    v *= mul[u];
+    if (v >= 9223372036854775807) { return { st: "ok", ns: null, text: "the longest timer it has", why: "A value this large, or the word infinity, becomes the longest time the timer can hold." }; }
+    if (v < 1e-9 && /[1-9a-f]/i.test(m[0].split(/e/i)[0])) { return ok(1n, "Rounded up to one nanosecond, so it is not 0."); }
+    return ok(BigInt(rint(v * 1e9)), why);
+  }
+
+  /* Spring Boot: a whole number with one unit of up to two letters, or an ISO 8601 length such as PT5M. */
+  function spring(s) {
+    var bad = " Spring Boot cannot convert the property.", UNITS = { "": [MS, 1n], ns: [1n, 1n], us: [US, 1n], ms: [MS, 1n], s: [S, 1n], m: [MIN, 60n], h: [H, 3600n], d: [D, 86400n] };
+    var m = /^([+-]?\d+)([a-z]{0,2})$/i.exec(s), n;
+    function fits(x) { return x <= I64 && x >= -I64 - 1n; }
+    if (m) {
+      var u = m[2].toLowerCase(); n = BigInt(m[1].replace("+", ""));
+      if (!has(UNITS, u)) { return no("Unknown unit. It takes ns, us, ms, s, m, h or d." + bad); }
+      if (!fits(n) || !fits(n * UNITS[u][1])) { return no("Too large." + bad); }
+      return ok(n * UNITS[u][0], u === "" ? "A bare number is milliseconds." : m[2] === "M" ? "Case is ignored, so M is minutes, the same as m." : "One whole number and one unit, in any case.");
+    }
+    m = /^([+-]?)P(?:([+-]?\d+)D)?(T(?:([+-]?\d+)H)?(?:([+-]?\d+)M)?(?:([+-]?\d+)(?:[.,](\d{0,9}))?S)?)?$/i.exec(s);
+    if (!m || m[3] && m[3].length === 1 || m[2] === undefined && !m[3]) {
+      return no((/^[+-]?p/i.test(s) ? "Not a valid ISO 8601 length. PT5M is five minutes and P1D is one day." : "Only one whole number and one unit of up to two letters, or an ISO 8601 length such as PT5M.") + bad);
+    }
+    n = 0n;
+    for (var i = 0, idx = [2, 4, 5, 6], mul = [86400n, 3600n, 60n, 1n]; i < 4; i++) {
+      var part = BigInt((m[idx[i]] || "0").replace("+", ""));
+      if (!fits(part) || !fits(part * mul[i])) { return no("Too large." + bad); }
+      n += part * mul[i];
+      if (!fits(n)) { return no("Too large." + bad); }
+    }
+    var frac = BigInt((m[7] || "").padEnd(9, "0")), ns = n * S + (m[6] && m[6][0] === "-" ? -frac : frac);
+    return ok(m[1] === "-" ? -ns : ns, "An ISO 8601 length. In this form M after the T is minutes.");
+  }
+
+  /* Elasticsearch: a whole number and one unit in any case, except that m has to be lower case. */
+  function elastic(s) {
+    var bad = " Elasticsearch rejects the setting.", low = javaTrim(s.toLowerCase()), UNITS = [["nanos", 1n], ["micros", US], ["ms", MS], ["s", S], ["m", MIN], ["h", H], ["d", D]];
+    if (/[^\x00-\x7f]/.test(s) && /\p{Nd}/u.test(s.replace(/[\x00-\x7f]/g, ""))) { return na("Digits from other scripts are not worked out on this page."); }
+    for (var i = 0; i < UNITS.length; i++) {
+      var u = UNITS[i][0];
+      if (!(u === "m" ? s : low).endsWith(u)) { continue; }
+      var num = javaTrim(low.slice(0, low.length - u.length));
+      if (!/^[+-]?\d+$/.test(num)) { return no((/^[+-]?(\d+\.\d*|\.\d+)$/.test(num) ? "Decimals are not allowed." : "Only one whole number and one unit are allowed. The units are nanos, micros, ms, s, m, h and d.") + bad); }
+      var v = BigInt(num.replace("+", ""));
+      if (v > I64) { return no("Too large." + bad); }
+      if (v < -1n) { return no("Negative times are not allowed, except -1." + bad); }
+      return ok(v * UNITS[i][1], "One whole number and one unit. Case is ignored, except that m has to be lower case.");
+    }
+    if (/^-0*1$/.test(low)) { return ok(-MS, "-1 is the documented way to turn automatic refreshes off."); }
+    if (/^0+$/.test(low)) { return ok(0n, "0 is allowed without a unit."); }
+    return no((/^\d+$/.test(low) ? "The unit is missing. Only 0 and -1 are allowed without one." : low.endsWith("m") ? "Upper case M is refused on purpose, because it could mean months. Minutes are a lower case m."
+      : "The unit is missing or unknown. It takes nanos, micros, ms, s, m, h or d.") + bad);
+  }
+
+  /* The parser result is kept in ns. next() adds what the named setting then does with it: words to show instead of a
+     length (text), a length that differs from the parsed one (use), or a refusal by the setting (refusedLater). */
+  function zero(text, why) { return function (r) { if (r.ns === 0n) { r.text = text; r.why += " " + why; } return r; }; }
+  function later(r, why) { r.label = "Read, then refused"; r.refusedLater = true; r.why += " " + why; return r; }
+  var NEXT = {
+    jsonwebtoken: function (r) {
+      if (r.ns !== null && r.ns <= 0n) {
+        r.text = r.ns === 0n ? "0 seconds, already expired" : "in the past, already expired"; r.label = "Accepted, expired at once"; r.tone = "warn";
+        r.why += r.ns === 0n ? " 0 whole seconds are added, so the token expires in the second it is issued." : " The end time is before the time of issue.";
+      }
+      return r;
+    },
+    nginx: zero("0, times out at once", "With 0 the timer is due immediately, so nginx times out as soon as it has to wait for a read."),
+    postgres: zero("no limit", "0 turns the timeout off."),
+    systemd: zero("0, stopped at once", "0 is not a way to turn the limit off. The service is stopped as soon as it is running. Use infinity for no limit."),
+    haproxy: function (r) {
+      if (r.ns === 0n) { r.text = "no limit"; r.label = "Accepted, with a warning"; r.tone = "warn"; r.why += " 0 means the timeout is not set. HAProxy then warns that a timeout is missing."; }
+      return r;
+    },
+    docker: function (r) {
+      if (r.ns === 0n) { r.text = "0, not set"; r.why += " Docker then uses the interval stored in the image, or 30 seconds if there is none."; }
+      else if (r.ns !== null && r.ns < MS) { later(r, "Docker then refuses it, because the smallest interval is 1 ms."); }
+      return r;
+    },
+    prometheus: zero("0, not set", "A job then uses the global value, and a global value of 0 becomes 1 minute."),
+    timeout: zero("no limit", "0 turns the timeout off."),
+    spring: function (r) {
+      if (r.ns === null) { return r; }
+      var ms = r.ns / MS;
+      if (ms > I64 || ms < -I64 - 1n) { return later(r, "It is then too large to be turned into milliseconds."); }
+      if (ms <= 0n) { r.text = "no limit"; r.why += (r.ns > 0n ? " It is cut to whole milliseconds, which leaves 0." : "") + " The servlet container treats 0 or less as no timeout."; }
+      else if (ms * MS !== r.ns) { r.use = ms * MS; r.why += " It is cut to whole milliseconds."; }
+      return r;
+    },
+    elastic: function (r) {
+      if (r.ns !== null && r.ns < MS) { r.text = "no automatic refresh"; r.why += " Anything under 1 ms means the refresh is not scheduled."; }
+      if (r.ns !== null && r.ns > 0n && r.ns < 5n * S) { r.why += " A stateless cluster can refuse a value above 0 and under 5 seconds."; }
+      return r;
+    }
+  };
+  function row(id, name, setting, read, src) {
+    return { id: id, name: name, setting: setting, src: src, read: function (s) { return NEXT[id](read(s)); } };
+  }
+
+  var GH = "https://github.com/";
+  return [
+    row("jsonwebtoken", "jsonwebtoken", "expiresIn, as a string", jsonwebtoken, [["jsonwebtoken end time", GH + "auth0/node-jsonwebtoken/blob/master/lib/timespan.js"], ["jsonwebtoken sign()", GH + "auth0/node-jsonwebtoken/blob/master/sign.js"], ["jsonwebtoken expiry check", GH + "auth0/node-jsonwebtoken/blob/master/verify.js"], ["ms package 2.1.3", GH + "vercel/ms/blob/2.1.3/index.js"]]),
+    row("nginx", "nginx", "proxy_read_timeout", nginx, [["nginx time parser", GH + "nginx/nginx/blob/master/src/core/ngx_parse.c"], ["nginx settings in milliseconds", GH + "nginx/nginx/blob/master/src/core/ngx_conf_file.c"], ["nginx timers", GH + "nginx/nginx/blob/master/src/event/ngx_event_timer.c"], ["nginx units", "https://nginx.org/en/docs/syntax.html"]]),
+    row("postgres", "PostgreSQL", "statement_timeout", postgres, [["PostgreSQL time parser", GH + "postgres/postgres/blob/master/src/backend/utils/misc/guc.c"], ["PostgreSQL statement_timeout", GH + "postgres/postgres/blob/master/src/backend/utils/misc/guc_parameters.dat"]]),
+    row("systemd", "systemd", "RuntimeMaxSec=", systemd, [["systemd time parser", GH + "systemd/systemd/blob/main/src/basic/time-util.c"], ["systemd RuntimeMaxSec setting", GH + "systemd/systemd/blob/main/src/core/load-fragment-gperf.gperf.in"], ["systemd ignored lines", GH + "systemd/systemd/blob/main/src/basic/log.c"], ["systemd RuntimeMaxSec", GH + "systemd/systemd/blob/main/src/core/service.c"]]),
+    row("haproxy", "HAProxy", "timeout client", haproxy, [["HAProxy time parser", GH + "haproxy/haproxy/blob/master/src/tools.c"], ["HAProxy timeouts", GH + "haproxy/haproxy/blob/master/src/proxy.c"]]),
+    row("docker", "Docker", "docker run --health-interval", docker, [["Go duration parser", GH + "golang/go/blob/master/src/time/format.go"], ["Docker health flags", GH + "docker/cli/blob/master/cli/command/container/opts.go"], ["Docker minimum interval", GH + "moby/moby/blob/master/api/types/container/config.go"], ["Docker interval check", GH + "moby/moby/blob/master/daemon/container.go"], ["Docker interval in the image", GH + "moby/moby/blob/master/daemon/commit.go"], ["Docker default interval", GH + "moby/moby/blob/master/daemon/health.go"]]),
+    row("prometheus", "Prometheus", "scrape_interval", prometheus, [["Prometheus duration parser", GH + "prometheus/common/blob/main/model/time.go"], ["Prometheus scrape_interval", GH + "prometheus/prometheus/blob/main/config/config.go"]]),
+    row("timeout", "GNU coreutils", "timeout DURATION", timeout, [["GNU timeout", GH + "coreutils/coreutils/blob/master/src/timeout.c"]]),
+    row("spring", "Spring Boot", "spring.mvc.async.request-timeout", spring, [["Spring Boot duration parser", GH + "spring-projects/spring-boot/blob/main/core/spring-boot/src/main/java/org/springframework/boot/convert/DurationStyle.java"], ["Spring Boot async timeout", GH + "spring-projects/spring-boot/blob/main/module/spring-boot-webmvc/src/main/java/org/springframework/boot/webmvc/autoconfigure/WebMvcAutoConfiguration.java"], ["Servlet async timeout", GH + "jakartaee/servlet/blob/master/api/src/main/java/jakarta/servlet/AsyncContext.java"]]),
+    row("elastic", "Elasticsearch", "index.refresh_interval", elastic, [["Elasticsearch time parser", GH + "elastic/elasticsearch/blob/main/libs/core/src/main/java/org/elasticsearch/core/TimeValue.java"], ["Elasticsearch refresh_interval", GH + "elastic/elasticsearch/blob/main/server/src/main/java/org/elasticsearch/index/IndexSettings.java"], ["Elasticsearch refresh schedule", GH + "elastic/elasticsearch/blob/main/server/src/main/java/org/elasticsearch/common/util/concurrent/AbstractAsyncTask.java"]])
+  ];
+})();
+/* One short token per result, used by the self test: the parsed nanoseconds, a star for a warning, or the outcome. */
+function token(r) {
+  if (r.ns !== null) { return r.ns + (r.st === "warn" ? "*" : ""); }
+  return r.text ? "max" : r.st === "na" ? "na" : "no";
+}
+/* PARSERS-END */
+/* FIXTURE-START */
+var FIXTURE = [
+  ["120", "0|120000000000|120000000|120000000000|120000000|no|no|120000000000|120000000|no"],
+  ["0", "0|0|0|0|0|0|0|0|0|0"],
+  ["1", "0|1000000000|1000000|1000000000|1000000*|no|no|1000000000|1000000|no"],
+  ["5", "0|5000000000|5000000|5000000000|5000000*|no|no|5000000000|5000000|no"],
+  ["60", "0|60000000000|60000000|60000000000|60000000*|no|no|60000000000|60000000|no"],
+  ["90", "0|90000000000|90000000|90000000000|90000000*|no|no|90000000000|90000000|no"],
+  ["99", "0|99000000000|99000000|99000000000|99000000*|no|no|99000000000|99000000|no"],
+  ["100", "0|100000000000|100000000|100000000000|100000000|no|no|100000000000|100000000|no"],
+  ["1500", "1000000000|1500000000000|1500000000|1500000000000|1500000000|no|no|1500000000000|1500000000|no"],
+  ["86400", "86000000000|86400000000000|86400000000|86400000000000|86400000000|no|no|86400000000000|86400000000|no"],
+  ["3600", "3000000000|3600000000000|3600000000|3600000000000|3600000000|no|no|3600000000000|3600000000|no"],
+  ["120ms", "0|120000000|120000000|120000000|120000000|120000000|120000000|no|120000000|120000000"],
+  ["5m", "300000000000|300000000000|no|300000000000|300000000000|300000000000|300000000000|300000000000|300000000000|300000000000"],
+  ["5M", "300000000000|no|no|13149000000000000|no|no|no|no|300000000000|no"],
+  ["1M", "60000000000|no|no|2629800000000000|no|no|no|no|60000000000|no"],
+  ["1m", "60000000000|60000000000|no|60000000000|60000000000|60000000000|60000000000|60000000000|60000000000|60000000000"],
+  ["1d", "86400000000000|86400000000000|86400000000000|86400000000000|86400000000000|no|86400000000000|86400000000000|86400000000000|86400000000000"],
+  ["1D", "86400000000000|no|no|no|no|no|no|no|86400000000000|86400000000000"],
+  ["1w", "604800000000000|604800000000000|no|604800000000000|no|no|604800000000000|no|no|no"],
+  ["1W", "604800000000000|no|no|no|no|no|no|no|no|no"],
+  ["1y", "31557600000000000|no|no|31557600000000000|no|no|31536000000000000|no|no|no"],
+  ["1Y", "31557600000000000|no|no|no|no|no|no|no|no|no"],
+  ["1h", "3600000000000|3600000000000|3600000000000|3600000000000|3600000000000|3600000000000|3600000000000|3600000000000|3600000000000|3600000000000"],
+  ["1H", "3600000000000|no|no|no|no|no|no|no|3600000000000|3600000000000"],
+  ["1s", "1000000000|1000000000|1000000000|1000000000|1000000000|1000000000|1000000000|1000000000|1000000000|1000000000"],
+  ["1S", "1000000000|no|no|no|no|no|no|no|1000000000|1000000000"],
+  ["1ms", "0|1000000|1000000|1000000|1000000|1000000|1000000|no|1000000|1000000"],
+  ["1MS", "0|no|no|no|no|no|no|no|1000000|1000000"],
+  ["1Ms", "0|no|no|no|no|no|no|no|1000000|1000000"],
+  ["1mS", "0|no|no|no|60000000000*|no|no|no|1000000|1000000"],
+  ["1us", "no|no|0|1000|1000000|1000|no|no|1000|no"],
+  ["1US", "no|no|no|no|no|no|no|no|1000|no"],
+  ["1\u00b5s", "no|no|no|1000|no|1000|no|no|no|no"],
+  ["1\u03bcs", "no|no|no|1000|no|1000|no|no|no|no"],
+  ["1ns", "no|no|no|no|no|1|no|no|1|no"],
+  ["1NS", "no|no|no|no|no|no|no|no|1|no"],
+  ["500us", "no|no|0|500000|1000000|500000|no|no|500000|no"],
+  ["499us", "no|no|0|499000|1000000|499000|no|no|499000|no"],
+  ["1500us", "no|no|2000000|1500000|2000000|1500000|no|no|1500000|no"],
+  ["999micros", "no|no|no|no|59940000000000*|no|no|no|no|999000"],
+  ["1micros", "no|no|no|no|60000000000*|no|no|no|no|1000"],
+  ["5nanos", "no|no|no|no|no|no|no|no|no|5"],
+  ["1NANOS", "no|no|no|no|no|no|no|no|no|1"],
+  ["100us", "no|no|0|100000|1000000|100000|no|no|100000|no"],
+  ["500ms", "0|500000000|500000000|500000000|500000000|500000000|500000000|no|500000000|500000000"],
+  ["0.5ms", "0|no|0|500000|no|500000|no|no|no|no"],
+  ["1.5ms", "0|no|2000000|1500000|no|1500000|no|no|no|no"],
+  ["2.5ms", "0|no|2000000|2500000|no|2500000|no|no|no|no"],
+  ["3.5ms", "0|no|4000000|3500000|no|3500000|no|no|no|no"],
+  ["1.5h", "5400000000000|no|5400000000000|5400000000000|no|5400000000000|no|5400000000000|no|no"],
+  ["1.5s", "1000000000|no|1500000000|1500000000|no|1500000000|no|1500000000|no|no"],
+  ["0.5", "0|no|0|500000000|no|no|no|500000000|no|no"],
+  ["1.5", "0|no|2000000|1500000000|no|no|no|1500000000|no|no"],
+  ["2.5", "0|no|2000000|2500000000|no|no|no|2500000000|no|no"],
+  [".5", "0|no|0|500000000|no|no|no|500000000|no|no"],
+  [".5s", "0|no|500000000|500000000|no|500000000|no|500000000|no|no"],
+  [".5h", "1800000000000|no|1800000000000|1800000000000|no|1800000000000|no|1800000000000|no|no"],
+  ["5.", "no|no|5000000|no|no|no|no|5000000000|no|no"],
+  ["5.s", "no|no|5000000000|no|no|5000000000|no|5000000000|no|no"],
+  ["5.h", "no|no|18000000000000|no|no|18000000000000|no|18000000000000|no|no"],
+  ["1h30m", "no|5400000000000|no|5400000000000|3600000000000*|5400000000000|5400000000000|no|no|no"],
+  ["1h 30m", "no|5400000000000|no|5400000000000|3600000000000*|no|no|no|no|no"],
+  ["30m1h", "no|no|no|5400000000000|1800000000000*|5400000000000|no|no|no|no"],
+  ["1h1h", "no|no|no|7200000000000|3600000000000*|7200000000000|no|no|no|no"],
+  ["1h30", "no|3630000000000|no|3630000000000|3600000000000*|no|no|no|no|no"],
+  ["1h 30", "no|3630000000000|no|3630000000000|3600000000000*|no|no|no|no|no"],
+  ["30 1h", "no|no|no|3630000000000|no|no|no|no|no|no"],
+  ["1 h", "3600000000000|no|3600000000000|3600000000000|no|no|no|no|no|3600000000000"],
+  ["5 m", "300000000000|no|no|300000000000|no|no|no|no|no|300000000000"],
+  ["5 min", "300000000000|no|300000000000|300000000000|no|no|no|no|no|no"],
+  ["5  min", "300000000000|no|300000000000|300000000000|no|no|no|no|no|no"],
+  ["5min", "300000000000|no|300000000000|300000000000|300000000000*|no|no|no|no|no"],
+  ["5mins", "300000000000|no|no|no|300000000000*|no|no|no|no|no"],
+  ["5minutes", "300000000000|no|no|300000000000|300000000000*|no|no|no|no|no"],
+  ["5 minutes", "300000000000|no|no|300000000000|no|no|no|no|no|no"],
+  ["2 days", "172800000000000|no|no|172800000000000|no|no|no|no|no|no"],
+  ["2days", "172800000000000|no|no|172800000000000|172800000000000*|no|no|no|no|no"],
+  ["1month", "no|no|no|2629800000000000|60000000000*|no|no|no|no|no"],
+  ["1 month", "no|no|no|2629800000000000|no|no|no|no|no|no"],
+  ["2 months", "no|no|no|5259600000000000|no|no|no|no|no|no"],
+  ["1 year", "31557600000000000|no|no|31557600000000000|no|no|no|no|no|no"],
+  ["3 weeks", "1814400000000000|no|no|1814400000000000|no|no|no|no|no|no"],
+  ["10sec", "10000000000|no|no|10000000000|10000000000*|no|no|no|no|no"],
+  ["10 seconds", "10000000000|no|no|10000000000|no|no|no|no|no|no"],
+  ["10secs", "10000000000|no|no|no|10000000000*|no|no|no|no|no"],
+  ["1hr", "3600000000000|no|no|3600000000000|3600000000000*|no|no|no|no|no"],
+  ["2hrs", "7200000000000|no|no|no|7200000000000*|no|no|no|no|no"],
+  ["1hours", "3600000000000|no|no|3600000000000|3600000000000*|no|no|no|no|no"],
+  ["5msec", "0|no|no|5000000|5000000*|no|no|no|no|no"],
+  ["5msecs", "0|no|no|no|5000000*|no|no|no|no|no"],
+  ["5usec", "no|no|no|5000|1000000*|no|no|no|no|no"],
+  ["1y2w3d4h5m6s7ms", "no|no|no|33041106007000000|no|no|33019506007000000|no|no|no"],
+  ["1w3d", "no|864000000000000|no|864000000000000|no|no|864000000000000|no|no|no"],
+  ["1d12h", "no|129600000000000|no|129600000000000|86400000000000*|no|129600000000000|no|no|no"],
+  ["1d 12h", "no|129600000000000|no|129600000000000|86400000000000*|no|no|no|no|no"],
+  ["12h1d", "no|no|no|129600000000000|43200000000000*|no|no|no|no|no"],
+  ["7ms6s", "no|no|no|6007000000|7000000*|6007000000|no|no|no|no"],
+  ["1M2w", "no|no|no|3839400000000000|no|no|no|no|no|no"],
+  ["1y1M", "no|no|no|34187400000000000|no|no|no|no|no|no"],
+  ["1h30m45s", "no|5445000000000|no|5445000000000|3600000000000*|5445000000000|5445000000000|no|no|no"],
+  ["1m30s500ms", "no|90500000000|no|90500000000|60000000000*|90500000000|90500000000|no|no|no"],
+  ["1s500ms", "no|1500000000|no|1500000000|1000000000*|1500000000|1500000000|no|no|no"],
+  ["1h30m45.5s", "no|no|no|5445500000000|3600000000000*|5445500000000|no|no|no|no"],
+  ["0s", "0|0|0|0|0|0|0|0|0|0"],
+  ["0ms", "0|0|0|0|0|0|0|no|0|0"],
+  ["0m", "0|0|no|0|0|0|0|0|0|0"],
+  ["0d", "0|0|0|0|0|no|0|0|0|0"],
+  ["0h", "0|0|0|0|0|0|0|0|0|0"],
+  ["00", "0|0|0|0|0|no|no|0|0|0"],
+  ["007", "0|7000000000|7000000|7000000000|7000000*|no|no|7000000000|7000000|no"],
+  ["010", "0|10000000000|8000000|10000000000|10000000*|no|no|10000000000|10000000|no"],
+  ["010s", "10000000000|10000000000|8000000000|10000000000|10000000000|10000000000|10000000000|10000000000|10000000000|10000000000"],
+  ["08", "0|8000000000|no|8000000000|8000000*|no|no|8000000000|8000000|no"],
+  ["0x10", "no|no|16000000|no|no|no|no|16000000000|no|no"],
+  ["0x10s", "no|no|16000000000|no|no|no|no|16000000000|no|no"],
+  ["0x1d", "no|no|29000000|no|no|no|no|29000000000|no|no"],
+  ["0x10m", "no|no|no|no|no|no|no|960000000000|no|no"],
+  ["0xg", "no|no|no|no|no|no|no|no|no|no"],
+  ["0x", "no|no|no|no|no|no|no|no|no|no"],
+  ["0b1", "no|no|na|no|no|no|no|no|no|no"],
+  ["0x1.8", "no|no|na|no|no|no|no|na|no|no"],
+  ["0x1p3", "no|no|no|no|no|no|no|na|no|no"],
+  ["0x.8", "no|no|no|no|no|no|no|na|no|no"],
+  ["0o17", "no|no|no|no|no|no|no|no|no|no"],
+  ["-1", "-1000000000|no|no|no|no|no|no|no|-1000000|-1000000"],
+  ["-0", "0|no|0|no|no|0|no|no|0|no"],
+  ["-01", "-1000000000|no|no|no|no|no|no|no|-1000000|-1000000"],
+  ["-001", "-1000000000|no|no|no|no|no|no|no|-1000000|-1000000"],
+  ["-1s", "-1000000000|no|no|no|no|no|no|no|-1000000000|-1000000000"],
+  ["-1m", "-60000000000|no|no|no|no|no|no|no|-60000000000|-60000000000"],
+  ["-1h", "-3600000000000|no|no|no|no|no|no|no|-3600000000000|-3600000000000"],
+  ["-1ms", "-1000000000|no|no|no|no|no|no|no|-1000000|-1000000"],
+  ["-1nanos", "no|no|no|no|no|no|no|no|no|-1"],
+  ["-5", "-1000000000|no|no|no|no|no|no|no|-5000000|no"],
+  ["-5m", "-300000000000|no|no|no|no|no|no|no|-300000000000|no"],
+  ["-0s", "0|no|0|no|no|0|no|no|0|0"],
+  ["-1d", "-86400000000000|no|no|no|no|no|no|no|-86400000000000|-86400000000000"],
+  ["-2ms", "-1000000000|no|no|no|no|no|no|no|-2000000|no"],
+  ["-1.5s", "-2000000000|no|no|no|no|no|no|no|no|no"],
+  ["+5", "no|no|5000000|5000000000|no|no|no|5000000000|5000000|no"],
+  ["+5m", "no|no|no|300000000000|no|300000000000|no|300000000000|300000000000|300000000000"],
+  ["+1.5h", "no|no|5400000000000|5400000000000|no|5400000000000|no|5400000000000|no|no"],
+  ["+0", "no|no|0|0|no|0|no|0|0|no"],
+  ["+-5", "no|no|no|no|no|no|no|no|no|no"],
+  ["-+5", "no|no|no|no|no|no|no|no|no|no"],
+  ["--5", "no|no|no|no|no|no|no|no|no|no"],
+  ["+", "no|no|no|no|no|no|no|no|no|no"],
+  ["-", "no|no|no|no|no|no|no|no|no|no"],
+  ["infinity", "no|no|no|max|no|no|no|max|no|no"],
+  ["Infinity", "no|no|no|no|no|no|no|max|no|no"],
+  ["inf", "no|no|no|no|no|no|no|max|no|no"],
+  ["INF", "no|no|no|no|no|no|no|max|no|no"],
+  ["infinitys", "no|no|no|no|no|no|no|max|no|no"],
+  ["infd", "no|no|no|no|no|no|no|max|no|no"],
+  ["inf d", "no|no|no|no|no|no|no|no|no|no"],
+  ["infinity 5", "no|no|no|no|no|no|no|no|no|no"],
+  ["nan", "no|no|no|no|no|no|no|no|no|no"],
+  ["NaN", "no|no|no|no|no|no|no|no|no|no"],
+  ["never", "no|no|no|no|no|no|no|no|no|no"],
+  ["none", "no|no|no|no|no|no|no|no|no|no"],
+  ["off", "no|no|no|no|no|no|no|no|no|no"],
+  ["abc", "no|no|no|no|no|no|no|no|no|no"],
+  ["m", "no|no|no|no|no|no|no|no|no|no"],
+  ["ms", "no|no|no|no|no|no|no|no|no|no"],
+  ["s", "no|no|no|no|no|no|no|no|no|no"],
+  ["h", "no|no|no|no|no|no|no|no|no|no"],
+  ["d", "no|no|no|no|no|no|no|no|no|no"],
+  [".", "no|no|no|no|no|no|no|no|no|no"],
+  ["..", "no|no|no|no|no|no|no|no|no|no"],
+  [".s", "no|no|no|no|no|no|no|no|no|no"],
+  ["-.s", "no|no|no|no|no|no|no|no|no|no"],
+  ["1.2.3", "no|no|no|no|no|no|no|no|no|no"],
+  ["1.2.3s", "no|no|no|no|no|no|no|no|no|no"],
+  ["12.34 .56", "no|no|no|12900000000|no|no|no|no|no|no"],
+  ["12.34s.56", "no|no|no|12900000000|no|no|no|no|no|no"],
+  ["5 5", "no|10000000000|no|10000000000|no|no|no|no|no|no"],
+  ["5 5s", "no|no|no|10000000000|no|no|no|no|no|no"],
+  ["5s 5", "no|10000000000|no|10000000000|5000000000*|no|no|no|no|no"],
+  ["5,5s", "no|no|no|no|no|no|no|no|no|no"],
+  ["1,000", "no|no|no|no|no|no|no|no|no|no"],
+  ["1_000", "no|no|no|no|no|no|no|no|no|no"],
+  ["1_000ms", "no|no|no|no|no|no|no|no|no|no"],
+  ["PT5M", "no|no|no|no|no|no|no|no|300000000000|no"],
+  ["pt5m", "no|no|no|no|no|no|no|no|300000000000|no"],
+  ["PT1H30M", "no|no|no|no|no|no|no|no|5400000000000|no"],
+  ["P1D", "no|no|no|no|no|no|no|no|86400000000000|no"],
+  ["P1DT12H", "no|no|no|no|no|no|no|no|129600000000000|no"],
+  ["P1M", "no|no|no|no|no|no|no|no|no|no"],
+  ["P1W", "no|no|no|no|no|no|no|no|no|no"],
+  ["P1Y", "no|no|no|no|no|no|no|no|no|no"],
+  ["PT", "no|no|no|no|no|no|no|no|no|no"],
+  ["P", "no|no|no|no|no|no|no|no|no|no"],
+  ["PT0S", "no|no|no|no|no|no|no|no|0|no"],
+  ["PT1.5S", "no|no|no|no|no|no|no|no|1500000000|no"],
+  ["PT1,5S", "no|no|no|no|no|no|no|no|1500000000|no"],
+  ["PT-1.5S", "no|no|no|no|no|no|no|no|-1500000000|no"],
+  ["-PT5M", "no|no|no|no|no|no|no|no|-300000000000|no"],
+  ["+PT5M", "no|no|no|no|no|no|no|no|300000000000|no"],
+  ["-PT-5M", "no|no|no|no|no|no|no|no|300000000000|no"],
+  ["P-1D", "no|no|no|no|no|no|no|no|-86400000000000|no"],
+  ["PT0.000000001S", "no|no|no|no|no|no|no|no|1|no"],
+  ["PT.5S", "no|no|no|no|no|no|no|no|no|no"],
+  ["PT5.S", "no|no|no|no|no|no|no|no|5000000000|no"],
+  ["PT1.0000000001S", "no|no|no|no|no|no|no|no|no|no"],
+  ["PT5M5", "no|no|no|no|no|no|no|no|no|no"],
+  ["PT5S1M", "no|no|no|no|no|no|no|no|no|no"],
+  ["P1DT", "no|no|no|no|no|no|no|no|no|no"],
+  ["T5M", "no|no|no|no|no|no|no|no|no|no"],
+  ["PT999999999999H", "no|no|no|no|no|no|no|no|3599999999996400000000000|no"],
+  ["PT9223372036854775807S", "no|no|no|no|no|no|no|no|9223372036854775807000000000|no"],
+  ["PT9223372036854775808S", "no|no|no|no|no|no|no|no|no|no"],
+  ["1e3", "no|no|1000000000|no|no|no|no|1000000000000|no|no"],
+  ["1E3", "no|no|1000000000|no|no|no|no|1000000000000|no|no"],
+  ["1e3s", "no|no|1000000000000|no|no|no|no|1000000000000|no|no"],
+  ["1e3ms", "no|no|1000000000|no|no|no|no|no|no|no"],
+  ["1e", "no|no|no|no|no|no|no|no|no|no"],
+  ["1e-3", "no|no|0|no|no|no|no|1000000|no|no"],
+  ["1e-3s", "no|no|1000000|no|no|no|no|1000000|no|no"],
+  ["1e-10", "no|no|0|no|no|no|no|1|no|no"],
+  ["1e-400", "no|no|no|no|no|no|no|1|no|no"],
+  ["1e400", "no|no|no|no|no|no|no|max|no|no"],
+  ["1e18", "no|no|no|no|no|no|no|1000000000000000288165462016|no|no"],
+  ["1e19", "no|no|no|no|no|no|no|max|no|no"],
+  ["1e20s", "no|no|no|no|no|no|no|max|no|no"],
+  ["5e2ms", "no|no|500000000|no|no|no|no|no|no|no"],
+  ["1.5e1h", "no|no|54000000000000|no|no|no|no|54000000000000|no|no"],
+  ["1e+2", "no|no|100000000|no|no|no|no|100000000000|no|no"],
+  ["1e2m", "no|no|no|no|no|no|no|6000000000000|no|no"],
+  ["1e2d", "no|no|no|no|no|no|no|8640000000000004|no|no"],
+  ["2147483647", "2147483000000000|2147483647000000000|2147483647000000|2147483647000000000|2147483647000000|no|no|2147483647000000512|2147483647000000|no"],
+  ["2147483648", "2147483000000000|2147483648000000000|no|2147483648000000000|no|no|no|2147483648000001024|2147483648000000|no"],
+  ["2147483647ms", "2147483000000000|2147483647000000|2147483647000000|2147483647000000|2147483647000000|2147483647000000|2147483647000000|no|2147483647000000|2147483647000000"],
+  ["2147483648ms", "2147483000000000|2147483648000000|no|2147483648000000|no|2147483648000000|2147483648000000|no|2147483648000000|2147483648000000"],
+  ["2147483s", "2147483000000000|2147483000000000|2147483000000000|2147483000000000|2147483000000000|2147483000000000|2147483000000000|2147483000000001|2147483000000000|2147483000000000"],
+  ["2147484s", "2147484000000000|2147484000000000|no|2147484000000000|no|2147484000000000|2147484000000000|2147484000000001|2147484000000000|2147484000000000"],
+  ["24d", "2073600000000000|2073600000000000|2073600000000000|2073600000000000|2073600000000000|no|2073600000000000|2073600000000000|2073600000000000|2073600000000000"],
+  ["24.8d", "2142720000000000|no|2142000000000000|2142720000000000|no|no|no|2142720000000001|no|no"],
+  ["25d", "2160000000000000|2160000000000000|no|2160000000000000|no|no|2160000000000000|2160000000000001|2160000000000000|2160000000000000"],
+  ["35791m", "2147460000000000|2147460000000000|no|2147460000000000|2147460000000000|2147460000000000|2147460000000000|2147460000000001|2147460000000000|2147460000000000"],
+  ["35792m", "2147520000000000|2147520000000000|no|2147520000000000|no|2147520000000000|2147520000000000|2147520000000001|2147520000000000|2147520000000000"],
+  ["596h", "2145600000000000|2145600000000000|2145600000000000|2145600000000000|2145600000000000|2145600000000000|2145600000000000|2145600000000001|2145600000000000|2145600000000000"],
+  ["597h", "2149200000000000|2149200000000000|no|2149200000000000|no|2149200000000000|2149200000000000|2149200000000001|2149200000000000|2149200000000000"],
+  ["4294967295", "4294967000000000|4294967295000000000|no|4294967295000000000|no|no|no|4294967295000001024|4294967295000000|no"],
+  ["9223372036854775807", "9223372036854776000000000|no|no|no|no|no|no|max|9223372036854775807000000|no"],
+  ["9223372036854775808", "9223372036854776000000000|no|no|no|no|no|no|max|no|no"],
+  ["18446744073709551615", "18446744073709552000000000|no|no|no|na|no|no|max|no|no"],
+  ["18446744073709551616", "18446744073709552000000000|no|no|no|na|no|no|max|no|no"],
+  ["99999999999999999999", "100000000000000000000000000|no|no|no|na|no|no|max|no|no"],
+  ["9223372036854775807ns", "no|no|no|no|no|9223372036854775807|no|no|9223372036854775807|no"],
+  ["9223372036854775807ms", "9223372036854776000000000|9223372036854775807000000|no|no|no|no|no|no|9223372036854775807000000|9223372036854775807000000"],
+  ["9223372036854775807s", "9223372036854774784000000000|no|no|no|na|no|no|max|9223372036854775807000000000|9223372036854775807000000000"],
+  ["9223372036s", "9223372036000000000|9223372036000000000|no|9223372036000000000|no|9223372036000000000|9223372036000000000|9223372036000004096|9223372036000000000|9223372036000000000"],
+  ["9223372037s", "9223372037000000000|9223372037000000000|no|9223372037000000000|no|no|no|9223372037000003584|9223372037000000000|9223372037000000000"],
+  ["9223372036854ms", "9223372036000000000|9223372036854000000|no|9223372036854000000|no|9223372036854000000|9223372036854000000|no|9223372036854000000|9223372036854000000"],
+  ["9223372036855ms", "9223372036000000000|9223372036855000000|no|9223372036855000000|no|no|no|no|9223372036855000000|9223372036855000000"],
+  ["2562047h", "9223369200000000000|9223369200000000000|no|9223369200000000000|no|9223369200000000000|9223369200000000000|9223369200000004096|9223369200000000000|9223369200000000000"],
+  ["2562048h", "9223372800000000000|9223372800000000000|no|9223372800000000000|no|no|no|9223372800000004096|9223372800000000000|9223372800000000000"],
+  ["106751d", "9223286400000000000|9223286400000000000|no|9223286400000000000|no|no|9223286400000000000|9223286400000004096|9223286400000000000|9223286400000000000"],
+  ["106752d", "9223372800000000000|9223372800000000000|no|9223372800000000000|no|no|no|9223372800000004096|9223372800000000000|9223372800000000000"],
+  ["292y", "9214819200000000000|no|no|9214819200000000000|no|no|9208512000000000000|no|no|no"],
+  ["293y", "9246376800000000000|no|no|9246376800000000000|no|no|no|no|no|no"],
+  ["15250w", "9223200000000000000|9223200000000000000|no|9223200000000000000|no|no|9223200000000000000|no|no|no"],
+  ["15251w", "9223804800000000000|9223804800000000000|no|9223804800000000000|no|no|no|no|no|no"],
+  ["584542y", "18446742619200000000000|no|no|no|no|no|no|no|no|no"],
+  ["584543y", "18446774176800000000000|no|no|no|no|no|no|no|no|no"],
+  ["9223372036854775807d", "796899343984252629811200000000000|no|no|no|na|no|no|max|no|796899343984252629724800000000000"],
+  ["106751991167300d", "9223372036854719488000000000|no|no|no|na|no|no|9223372036854723031441866752|9223372036854720000000000000|9223372036854720000000000000"],
+  ["106751991167301d", "9223372036854806528000000000|no|no|no|na|no|no|max|no|9223372036854806400000000000"],
+  ["153722867280912930m", "9223372036854774784000000000|no|no|no|na|no|no|max|9223372036854775800000000000|9223372036854775800000000000"],
+  ["153722867280912931m", "9223372036854774784000000000|no|no|no|na|no|no|max|no|9223372036854775860000000000"],
+  ["213503982334601d", "18446744073709529088000000000|no|no|no|na|no|no|max|no|18446744073709526400000000000"],
+  ["213503982334602d", "18446744073709613056000000000|no|no|no|na|no|no|max|no|18446744073709612800000000000"],
+  ["18446744073709.551615s", "18446744073709000000000|no|no|no|no|no|no|18446744073709557907456|no|no"],
+  ["9999999999d", "863999999913600000000000|863999999913600000000000|no|no|no|no|no|863999999913600223281152|863999999913600000000000|863999999913600000000000"],
+  ["1000000000000s", "1000000000000000000000|1000000000000000000000|no|1000000000000000000000|no|no|no|1000000000000000262144|1000000000000000000000|1000000000000000000000"],
+  ["5foo", "no|no|no|no|no|no|no|no|no|no"],
+  ["5 foo", "no|no|no|no|no|no|no|no|no|no"],
+  ["5m foo", "no|no|no|no|300000000000*|no|no|no|no|no"],
+  ["5mo", "no|no|no|no|300000000000*|no|no|no|no|no"],
+  ["5m5", "no|305000000000|no|305000000000|300000000000*|no|no|no|no|no"],
+  ["1h-5m", "no|no|no|no|3600000000000*|no|no|no|no|no"],
+  ["1h+5m", "no|no|no|3900000000000|3600000000000*|no|no|no|no|no"],
+  ["5s,", "no|no|no|no|5000000000*|no|no|no|no|no"],
+  ["5s;", "no|no|no|no|5000000000*|no|no|no|no|no"],
+  ["5s.", "no|no|no|no|5000000000*|no|no|no|no|no"],
+  ["5m.5s", "no|no|no|300500000000|300000000000*|300500000000|no|no|no|no"],
+  ["1h.5m", "no|no|no|3630000000000|3600000000000*|3630000000000|no|no|no|no"],
+  ["1sec500msec", "no|no|no|1500000000|1000000000*|no|no|no|no|no"],
+  ["1d1d", "no|no|no|172800000000000|86400000000000*|no|no|no|no|no"],
+  ["1.5M", "90000000000|no|no|3944700000000000|no|no|no|no|no|no"],
+  ["0.1M", "6000000000|no|no|262980000000000|no|no|no|no|no|no"],
+  ["1.1us", "no|no|0|1000|no|1100|no|no|no|no"],
+  ["1.0005ms", "0|no|1000000|1000000|no|1000500|no|no|no|no"],
+  ["0.3m", "18000000000|no|no|18000000000|no|18000000000|no|18000000000|no|no"],
+  ["0.1h", "360000000000|no|360000000000|360000000000|no|360000000000|no|360000000000|no|no"],
+  ["1.1h", "3960000000000|no|3960000000000|3960000000000|no|3960000000000|no|3960000000000|no|no"],
+  ["2.675s", "2000000000|no|2675000000|2675000000|no|2675000000|no|2675000000|no|no"],
+  ["1.005s", "1000000000|no|1005000000|1005000000|no|1005000000|no|1005000000|no|no"],
+  ["0.7d", "60480000000000|no|61200000000000|60480000000000|no|no|no|60480000000000|no|no"],
+  ["1.1d", "95040000000000|no|93600000000000|95040000000000|no|no|no|95040000000000|no|no"],
+  ["120d", "10368000000000000|10368000000000000|no|10368000000000000|no|no|10368000000000000|10368000000000004|10368000000000000|10368000000000000"],
+  ["365d", "31536000000000000|31536000000000000|no|31536000000000000|no|no|31536000000000000|31536000000000008|31536000000000000|31536000000000000"],
+  ["30d", "2592000000000000|2592000000000000|no|2592000000000000|no|no|2592000000000000|2592000000000001|2592000000000000|2592000000000000"],
+  ["720h", "2592000000000000|2592000000000000|no|2592000000000000|no|2592000000000000|2592000000000000|2592000000000001|2592000000000000|2592000000000000"],
+  ["1m1m", "no|no|no|120000000000|60000000000*|120000000000|no|no|no|no"],
+  ["5 m 3 s", "no|no|no|303000000000|no|no|no|no|no|no"],
+  ["5m3", "no|303000000000|no|303000000000|300000000000*|no|no|no|no|no"],
+  ["m5", "no|5000000000|no|no|no|no|no|no|no|no"],
+  ["s5", "no|5000000000|no|no|no|no|no|no|no|no"],
+  ["5h m", "no|18000000000000|no|no|18000000000000*|no|no|no|no|no"],
+  ["5hm", "no|18000000000000|no|no|18000000000000*|no|no|no|no|no"],
+  ["5s ms", "no|5000000000|no|no|5000000000*|no|no|no|no|no"],
+  ["1h 5", "no|3605000000000|no|3605000000000|3600000000000*|no|no|no|no|no"],
+  ["1h 5 m", "no|no|no|3900000000000|3600000000000*|no|no|no|no|no"],
+  ["1h 5m 3", "no|3903000000000|no|3903000000000|3600000000000*|no|no|no|no|no"],
+  ["90m", "5400000000000|5400000000000|no|5400000000000|5400000000000|5400000000000|5400000000000|5400000000000|5400000000000|5400000000000"],
+  ["5400s", "5400000000000|5400000000000|5400000000000|5400000000000|5400000000000|5400000000000|5400000000000|5400000000000|5400000000000|5400000000000"],
+  ["2 h", "7200000000000|no|7200000000000|7200000000000|no|no|no|no|no|7200000000000"],
+  ["1 d 2 h", "no|no|no|93600000000000|no|no|no|no|no|no"],
+  ["1.d", "no|no|86400000000000|no|no|no|no|86400000000000|no|no"],
+  [".5d", "43200000000000|no|43200000000000|43200000000000|no|no|no|43200000000000|no|no"],
+  ["0.0001", "0|no|0|100000|no|no|no|100000|no|no"],
+  ["0.0004", "0|no|0|400000|no|no|no|400000|no|no"],
+  ["0.9", "0|no|1000000|900000000|no|no|no|900000000|no|no"],
+  ["999", "0|999000000000|999000000|999000000000|999000000|no|no|999000000000|999000000|no"],
+  ["1000", "1000000000|1000000000000|1000000000|1000000000000|1000000000|no|no|1000000000000|1000000000|no"],
+  ["1001", "1000000000|1001000000000|1001000000|1001000000000|1001000000|no|no|1001000000000|1001000000|no"],
+  ["0.999999", "0|no|1000000|999999000|no|no|no|999999000|no|no"],
+  ["999.9999", "1000000000|no|1000000000|999999900000|no|no|no|999999900000|no|no"],
+  ["0.5us", "no|no|0|0|no|500|no|no|no|no"],
+  ["0.4ms", "0|no|0|400000|no|400000|no|no|no|no"],
+  ["1us500ns", "no|no|no|no|1000000*|1500|no|no|no|no"],
+  ["1.5m", "90000000000|no|no|90000000000|no|90000000000|no|90000000000|no|no"],
+  ["1.5us", "no|no|0|1000|no|1500|no|no|no|no"],
+  ["0.1ns", "no|no|no|no|no|0|no|no|no|no"],
+  ["1.9ns", "no|no|no|no|no|1|no|no|no|no"],
+  ["3.141592653589793h", "11309000000000|no|11280000000000|11309733549000|no|11309733552923|no|11309733552923|no|no"],
+  ["0.333333333333333333h", "1200000000000|no|1200000000000|1199999997000|no|1199999999999|no|1200000000000|no|no"],
+  ["1.000000001s", "1000000000|no|1000000000|1000000000|no|1000000001|no|1000000001|no|no"],
+  ["1.0000000001s", "1000000000|no|1000000000|1000000000|no|1000000000|no|1000000000|no|no"],
+  ["0.9999999999999999999s", "1000000000|no|1000000000|999999000|no|1000000000|no|1000000000|no|no"],
+  ["1.99999999999999999999h", "7200000000000|no|7200000000000|7199999991000|no|7200000000000|no|7200000000000|no|no"],
+  ["constructor", "no|no|no|no|no|no|no|no|no|no"],
+  ["5constructor", "no|no|no|no|no|no|no|no|no|no"],
+  ["toString", "no|no|no|no|no|no|no|no|no|no"],
+  ["__proto__", "no|no|no|no|no|no|no|no|no|no"],
+  ["5__proto__", "no|no|no|no|no|no|no|no|no|no"],
+  ["5MIN", "300000000000|no|no|no|no|no|no|no|no|no"],
+  ["5Min", "300000000000|no|no|no|no|no|no|no|no|no"],
+  ["5Min 3S", "no|no|no|no|no|no|no|no|no|no"],
+  ["1D12H", "no|no|no|no|no|no|no|no|no|no"],
+  ["5SEC", "5000000000|no|no|no|no|no|no|no|no|no"],
+  ["5 S", "5000000000|no|no|no|no|no|no|no|no|5000000000"],
+  ["1 M", "60000000000|no|no|2629800000000000|no|no|no|no|no|no"],
+  ["0M", "0|no|no|0|no|no|no|no|0|no"],
+  ["1MM", "no|no|no|no|no|no|no|no|no|no"],
+  ["1mm", "no|no|no|no|60000000000*|no|no|no|no|no"],
+  ["1ss", "no|no|no|no|1000000000*|no|no|no|no|no"],
+  ["1sm", "no|no|no|no|1000000000*|no|no|no|no|no"],
+  ["1hh", "no|no|no|no|3600000000000*|no|no|no|no|no"],
+  ["1Q", "no|no|no|no|no|no|no|no|no|no"],
+  ["1c", "no|no|no|no|no|no|no|no|no|no"],
+  ["1min30s", "no|no|no|90000000000|60000000000*|no|no|no|no|no"],
+  ["1min 30s", "no|no|no|90000000000|60000000000*|no|no|no|no|no"],
+  ["5\u0665s", "no|no|no|no|no|no|no|no|no|na"],
+  ["\u0665s", "no|no|no|no|no|no|no|no|no|na"],
+  ["-45 h2.75D2.75D", "no|no|no|no|no|no|no|no|no|no"],
+  ["+36002.75S24min", "no|no|no|no|no|no|no|no|no|no"],
+  [".5s250nanos", "no|no|no|no|no|no|no|no|no|no"],
+  ["0nanos1.5D", "no|no|no|no|no|no|no|no|no|no"],
+  ["-2.75 h", "-9900000000000|no|no|no|no|no|no|no|no|no"],
+  ["24hours 45hours", "no|no|no|248400000000000|86400000000000*|no|no|no|no|no"],
+  ["-2m", "-120000000000|no|no|no|no|no|no|no|-120000000000|no"],
+  ["0S45w", "no|no|no|no|no|no|no|no|no|no"],
+  ["08D45 s", "no|no|no|no|no|no|no|no|no|no"],
+  ["90min1.5y", "no|no|no|47341800000000000|5400000000000*|no|no|no|no|no"],
+  ["08hours", "28800000000000|no|no|28800000000000|28800000000000*|no|no|no|no|no"],
+  ["24micros250MS", "no|no|no|no|1440000000000*|no|no|no|no|no"],
+  ["-250us", "no|no|0|no|no|no|no|no|-250000|no"],
+  ["08s3600d 08w", "no|no|no|315878408000000000|8000000000*|no|no|no|no|no"],
+  ["+24y3600nanos", "no|no|no|no|no|no|no|no|no|no"],
+  ["+3600h 250y", "no|no|no|7902360000000000000|no|no|no|no|no|no"],
+  ["+45m", "no|no|no|2700000000000|no|2700000000000|no|2700000000000|2700000000000|2700000000000"],
+  ["250H", "900000000000000|no|no|no|no|no|no|no|900000000000000|900000000000000"],
+  ["3600ns 2S", "no|no|no|no|no|no|no|no|no|no"],
+  [".5us", "no|no|0|0|no|500|no|no|no|no"],
+  [".5H45 .5D", "no|no|no|no|no|no|no|no|no|no"],
+  ["24minutes", "1440000000000|no|no|1440000000000|1440000000000*|no|no|no|no|no"],
+  ["0 m", "0|no|no|0|no|no|no|no|no|0"],
+  ["24m2.75ms", "no|no|no|1440002750000|1440000000000*|1440002750000|no|no|no|no"],
+  ["-1.5hours .5D 90h", "no|no|no|no|no|no|no|no|no|no"],
+  ["-082s24w", "no|no|no|no|no|no|no|no|no|no"],
+  ["45sec1.5ms", "no|no|no|45001500000|45000000000*|no|no|no|no|no"],
+  ["3600nanos08hours", "no|no|no|no|no|no|no|no|no|no"],
+  ["-2.75minutes3600us", "no|no|no|no|no|no|no|no|no|no"],
+  ["2nanos.5days08H", "no|no|no|no|no|no|no|no|no|no"],
+  ["2D 24", "no|no|no|no|no|no|no|no|no|no"],
+  ["24MS 08ns", "no|no|no|no|no|no|no|no|no|no"],
+  ["3600us", "no|no|4000000|3600000|4000000|3600000|no|no|3600000|no"],
+  ["+2.75 2.75MS", "no|no|no|no|no|no|no|no|no|no"],
+  ["0hours", "0|no|no|0|0*|no|no|no|no|no"],
+  ["0w", "0|0|no|0|no|no|0|no|no|no"],
+  ["-24ns24D", "no|no|no|no|no|no|no|no|no|no"],
+  ["-250s", "-250000000000|no|no|no|no|no|no|no|-250000000000|no"],
+  ["2.75m", "165000000000|no|no|165000000000|no|165000000000|no|165000000000|no|no"],
+  ["+1.5h1.5m 3600 h", "no|no|no|12965490000000000|no|no|no|no|no|no"],
+  [".5sec90w", "no|no|no|54432000500000000|no|no|no|no|no|no"],
+  ["450days", "38880000000000000|no|no|38880000000000000|no|no|no|no|no|no"],
+  ["+2nanos24y", "no|no|no|no|no|no|no|no|no|no"],
+  ["-1.5d24", "no|no|no|no|no|no|no|no|no|no"],
+  ["0 h", "0|no|0|0|no|no|no|no|no|0"],
+  ["3600 min", "216000000000000|no|216000000000000|216000000000000|no|no|no|no|no|no"],
+  ["3600sec08D", "no|no|no|no|3600000000000*|no|no|no|no|no"],
+  ["90w", "54432000000000000|54432000000000000|no|54432000000000000|no|no|54432000000000000|no|no|no"],
+  ["3600 s0 s", "no|no|no|3600000000000|no|no|no|no|no|no"],
+  ["-0minutes250min", "no|no|no|no|no|no|no|no|no|no"],
+  ["2.75H 24D24", "no|no|no|no|no|no|no|no|no|no"],
+  ["45d45sec", "no|no|no|3888045000000000|no|no|no|no|no|no"],
+  ["+24D2 min", "no|no|no|no|no|no|no|no|no|no"],
+  ["3600ms", "3000000000|3600000000|3600000000|3600000000|3600000000|3600000000|3600000000|no|3600000000|3600000000"],
+  ["250ns", "no|no|no|no|no|250|no|no|250|no"],
+  ["2.75sec", "2000000000|no|no|2750000000|no|no|no|no|no|no"],
+  ["2.75H 90MS", "no|no|no|no|no|no|no|no|no|no"],
+  ["24y2.75250MS", "no|no|no|no|no|no|no|no|no|no"],
+  ["0min", "0|no|0|0|0*|no|no|no|no|no"],
+  ["250", "0|250000000000|250000000|250000000000|250000000|no|no|250000000000|250000000|no"],
+  ["-08 m", "-480000000000|no|no|no|no|no|no|no|no|no"],
+  ["-2.75s90ms", "no|no|no|no|no|no|no|no|no|no"],
+  ["2s", "2000000000|2000000000|2000000000|2000000000|2000000000|2000000000|2000000000|2000000000|2000000000|2000000000"],
+  ["250sec 08hours", "no|no|no|29050000000000|250000000000*|no|no|no|no|no"],
+  ["-2H24ns", "no|no|no|no|no|no|no|no|no|no"],
+  ["-24y", "-757382400000000000|no|no|no|no|no|no|no|no|no"],
+  ["2.75 24d", "no|no|no|2073602750000000|no|no|no|no|no|no"],
+  ["45h250y", "no|no|no|7889562000000000000|162000000000000*|no|no|no|no|no"],
+  ["2M250ns", "no|no|no|no|no|no|no|no|no|no"],
+  ["2h", "7200000000000|7200000000000|7200000000000|7200000000000|7200000000000|7200000000000|7200000000000|7200000000000|7200000000000|7200000000000"],
+  ["08 h", "28800000000000|no|no|28800000000000|no|no|no|no|no|28800000000000"],
+  ["250 3600 m45 m", "no|no|no|218950000000000|no|no|no|no|no|no"],
+  ["1.5micros250S", "no|no|no|no|no|no|no|no|no|no"],
+  ["24minutes24micros", "no|no|no|no|1440000000000*|no|no|no|no|no"],
+  ["1.5sec", "1000000000|no|no|1500000000|no|no|no|no|no|no"],
+  ["-1.5minutes", "-90000000000|no|no|no|no|no|no|no|no|no"],
+  ["250 min 90days", "no|no|no|7791000000000000|no|no|no|no|no|no"],
+  ["08nanos", "no|no|no|no|no|no|no|no|no|8"],
+  ["3600h24D", "no|no|no|no|no|no|no|no|no|no"],
+  ["08h", "28800000000000|28800000000000|no|28800000000000|28800000000000|28800000000000|28800000000000|28800000000000|28800000000000|28800000000000"],
+  ["24 m", "1440000000000|no|no|1440000000000|no|no|no|no|no|1440000000000"],
+  ["45w", "27216000000000000|27216000000000000|no|27216000000000000|no|no|27216000000000000|no|no|no"],
+  ["24 min", "1440000000000|no|1440000000000|1440000000000|no|no|no|no|no|no"],
+  ["2sec", "2000000000|no|no|2000000000|2000000000*|no|no|no|no|no"],
+  ["-2minutes 3600 s", "no|no|no|no|no|no|no|no|no|no"],
+  ["2us", "no|no|0|2000|1000000|2000|no|no|2000|no"],
+  ["08d", "691200000000000|691200000000000|no|691200000000000|691200000000000|no|691200000000000|691200000000000|691200000000000|691200000000000"],
+  ["08nanos2.75", "no|no|no|no|no|no|no|no|no|no"],
+  ["+90ms", "no|no|90000000|90000000|no|90000000|no|no|90000000|90000000"],
+  ["2.75D 90M", "no|no|no|no|no|no|no|no|no|no"],
+  ["+45m100 s", "no|no|no|2800000000000|no|no|no|no|no|no"],
+  ["2days 1.5M", "no|no|no|4117500000000000|172800000000000*|no|no|no|no|no"],
+  ["+.5sec", "no|no|no|no|no|no|no|no|no|no"],
+  [".5h 3600h", "no|no|no|12961800000000000|no|no|no|no|no|no"],
+  ["3600ns", "no|no|no|no|no|3600|no|no|3600|no"],
+  ["+90minutes", "no|no|no|5400000000000|no|no|no|no|no|no"],
+  ["+2 s24h", "no|no|no|86402000000000|no|no|no|no|no|no"],
+  ["+.5 s.5 m", "no|no|no|no|no|no|no|no|no|no"],
+  ["24m 0nanos", "no|no|no|no|1440000000000*|no|no|no|no|no"],
+  ["-2us", "no|no|0|no|no|no|no|no|-2000|no"],
+  ["45nanos", "no|no|no|no|no|no|no|no|no|45"],
+  ["250m", "15000000000000|15000000000000|no|15000000000000|15000000000000|15000000000000|15000000000000|15000000000000|15000000000000|15000000000000"],
+  ["-0us", "no|no|0|no|no|0|no|no|0|no"],
+  ["+1.5s", "no|no|1500000000|1500000000|no|1500000000|no|1500000000|no|no"],
+  ["3600w", "2177280000000000000|2177280000000000000|no|2177280000000000000|no|no|2177280000000000000|no|no|no"],
+  ["2m", "120000000000|120000000000|no|120000000000|120000000000|120000000000|120000000000|120000000000|120000000000|120000000000"],
+  [".5min 45sec", "no|no|no|75000000000|no|no|no|no|no|no"],
+  ["+250MS", "no|no|no|no|no|no|no|no|250000000|250000000"],
+  ["45days", "3888000000000000|no|no|3888000000000000|no|no|no|no|no|no"],
+  ["1.5minutes", "90000000000|no|no|90000000000|no|no|no|no|no|no"],
+  [".5hours 45hours", "no|no|no|163800000000000|no|no|no|no|no|no"],
+  ["-3600 s 250MS", "no|no|no|no|no|no|no|no|no|no"],
+  ["2.75minutes", "165000000000|no|no|165000000000|no|no|no|no|no|no"],
+  ["-1.5min", "-90000000000|no|no|no|no|no|no|no|no|no"],
+  ["-.5s", "-1000000000|no|no|no|no|no|no|no|no|no"],
+  ["2sec.5ns", "no|no|no|no|2000000000*|no|no|no|no|no"],
+  ["-90s2.75minutes3600", "no|no|no|no|no|no|no|no|no|no"],
+  ["3600micros 2.75m", "no|no|no|no|216000000000000*|no|no|no|no|no"],
+  ["2.75MS", "0|no|no|no|no|no|no|no|no|no"],
+  ["45s 90s", "no|no|no|135000000000|45000000000*|no|no|no|no|no"],
+  ["+24ms", "no|no|24000000|24000000|no|24000000|no|no|24000000|24000000"],
+  ["+08us24ms", "no|no|no|24008000|no|24008000|no|no|no|no"],
+  ["2 s", "2000000000|no|2000000000|2000000000|no|no|no|no|no|2000000000"],
+  ["-3600us", "no|no|no|no|no|no|no|no|-3600000|no"],
+  ["3600MS", "3000000000|no|no|no|no|no|no|no|3600000000|3600000000"],
+  ["+24S", "no|no|no|no|no|no|no|no|24000000000|24000000000"],
+  ["250s", "250000000000|250000000000|250000000000|250000000000|250000000000|250000000000|250000000000|250000000000|250000000000|250000000000"],
+  ["+.5y", "no|no|no|no|no|no|no|no|no|no"],
+  ["250y", "7889400000000000000|no|no|7889400000000000000|no|no|7884000000000000000|no|no|no"],
+  ["2.75H 3600nanos", "no|no|no|no|no|no|no|no|no|no"],
+  ["45", "0|45000000000|45000000|45000000000|45000000*|no|no|45000000000|45000000|no"],
+  ["-250nanos08", "no|no|no|no|no|no|no|no|no|no"],
+  ["45d", "3888000000000000|3888000000000000|no|3888000000000000|no|no|3888000000000000|3888000000000001|3888000000000000|3888000000000000"],
+  [".5m", "30000000000|no|no|30000000000|no|30000000000|no|30000000000|no|no"],
+  ["45h2.75M", "no|no|no|7393950000000000|162000000000000*|no|no|no|no|no"],
+  ["3600d.5micros0d", "no|no|no|no|no|no|no|no|no|no"],
+  ["3600D", "311040000000000000|no|no|no|no|no|no|no|311040000000000000|311040000000000000"],
+  ["0sec", "0|no|no|0|0*|no|no|no|no|no"],
+  ["1.5min", "90000000000|no|90000000000|90000000000|no|no|no|no|no|no"],
+  [".5H", "1800000000000|no|no|no|no|no|no|no|no|no"],
+  ["+2.75ms2.75w", "no|no|no|1663200002750000|no|no|no|no|no|no"],
+  ["2.75nanos 0hours", "no|no|no|no|no|no|no|no|no|no"],
+  ["90MS24m", "no|no|no|no|no|no|no|no|no|no"],
+  ["-2 h", "-7200000000000|no|no|no|no|no|no|no|no|no"],
+  [".5nanos", "no|no|no|no|no|no|no|no|no|no"],
+  ["2ms 08 m2y", "no|no|no|63115680002000000|2000000*|no|no|no|no|no"],
+  ["45m 0MS", "no|no|no|no|2700000000000*|no|no|no|no|no"],
+  ["2250", "2000000000|2250000000000|2250000000|2250000000000|2250000000|no|no|2250000000000|2250000000|no"],
+  ["+45 m", "no|no|no|2700000000000|no|no|no|no|no|2700000000000"],
+  ["-.5ms24d", "no|no|no|no|no|no|no|no|no|no"],
+  ["0S90sec", "no|no|no|no|no|no|no|no|no|no"],
+  ["1.5MS08M2D", "no|no|no|no|no|no|no|no|no|no"],
+  ["2.75min", "165000000000|no|165000000000|165000000000|no|no|no|no|no|no"],
+  ["3600250minutes", "216015000000000000|no|no|216015000000000000|no|no|no|no|no|no"],
+  ["90 m", "5400000000000|no|no|5400000000000|no|no|no|no|no|5400000000000"],
+  ["+08H", "no|no|no|no|no|no|no|no|28800000000000|28800000000000"],
+  ["-3600h 2ms", "no|no|no|no|no|no|no|no|no|no"],
+  ["90 s2min", "no|no|no|210000000000|no|no|no|no|no|no"],
+  ["-360024nanos", "no|no|no|no|no|no|no|no|no|no"],
+  ["24m3600M", "no|no|no|9467281440000000000|1440000000000*|no|no|no|no|no"],
+  ["90hours", "324000000000000|no|no|324000000000000|324000000000000*|no|no|no|no|no"],
+  ["2s1.5micros0m", "no|no|no|no|2000000000*|no|no|no|no|no"],
+  ["-0nanos", "no|no|no|no|no|no|no|no|no|0"],
+  ["1.5 m", "90000000000|no|no|90000000000|no|no|no|no|no|no"],
+  ["90 s 0days", "no|no|no|90000000000|no|no|no|no|no|no"],
+  ["-1.5us0D", "no|no|no|no|no|no|no|no|no|no"],
+  ["+3600days0ms", "no|no|no|311040000000000000|no|no|no|no|no|no"],
+  ["-.5", "-1000000000|no|no|no|no|no|no|no|no|no"],
+  ["0ms24S", "no|no|no|no|0*|no|no|no|no|no"],
+  ["+1.5m250", "no|no|no|340000000000|no|no|no|no|no|no"],
+  ["2MS", "0|no|no|no|no|no|no|no|2000000|2000000"],
+  ["90S3600ns", "no|no|no|no|no|no|no|no|no|no"],
+  ["-250 m3600m", "no|no|no|no|no|no|no|no|no|no"],
+  ["0d2.75micros", "no|no|no|no|0*|no|no|no|no|no"],
+  ["+1.5", "no|no|2000000|1500000000|no|no|no|1500000000|no|no"],
+  ["2.75minutes2.75 s0s", "no|no|no|167750000000|no|no|no|no|no|no"],
+  ["+2MS", "no|no|no|no|no|no|no|no|2000000|2000000"],
+  ["2minutes", "120000000000|no|no|120000000000|120000000000*|no|no|no|no|no"],
+  ["2 2ns 24", "no|no|no|no|no|no|no|no|no|no"],
+  ["1.5 s1.5s", "no|no|no|3000000000|no|no|no|no|no|no"],
+  ["-45d 24M", "no|no|no|no|no|no|no|no|no|no"],
+  ["2.75s", "2000000000|no|2750000000|2750000000|no|2750000000|no|2750000000|no|no"],
+  [".5 m 2.75w", "no|no|no|1663230000000000|no|no|no|no|no|no"],
+  ["-250 m24S", "no|no|no|no|no|no|no|no|no|no"],
+  ["2.75S", "2000000000|no|no|no|no|no|no|no|no|no"],
+  ["24 m45S", "no|no|no|no|no|no|no|no|no|no"],
+  ["-2.75hours 3600y", "no|no|no|no|no|no|no|no|no|no"],
+  ["24y.5minutes1.5ms", "no|no|no|757382430001500000|no|no|no|no|no|no"],
+  ["1.5w2 min90", "no|no|no|907410000000000|no|no|no|no|no|no"],
+  [".5m 9008ns", "no|no|no|no|no|no|no|no|no|no"],
+  ["2 min.5s1.5sec", "no|no|no|122000000000|no|no|no|no|no|no"],
+  ["08M24M", "no|no|no|84153600000000000|no|no|no|no|no|no"],
+  ["-3600 h2.75 s", "no|no|no|no|no|no|no|no|no|no"],
+  ["24min 0 m", "no|no|no|1440000000000|1440000000000*|no|no|no|no|no"],
+  ["1.5S1.5m", "no|no|no|no|no|no|no|no|no|no"],
+  ["0 s2S", "no|no|no|no|no|no|no|no|no|no"],
+  ["-250min", "-15000000000000|no|no|no|no|no|no|no|no|no"],
+  ["90days45S", "no|no|no|no|no|no|no|no|no|no"],
+  ["3600y 0", "no|no|no|113607360000000000000|no|no|no|no|no|no"],
+  [".5days", "43200000000000|no|no|43200000000000|no|no|no|no|no|no"],
+  ["2M", "120000000000|no|no|5259600000000000|no|no|no|no|120000000000|no"],
+  ["90 s1.5D", "no|no|no|no|no|no|no|no|no|no"],
+  [".5 h24w", "no|no|no|14517000000000000|no|no|no|no|no|no"],
+  ["03600h", "12960000000000000|12960000000000000|no|12960000000000000|no|12960000000000000|12960000000000000|12960000000000004|12960000000000000|12960000000000000"],
+  ["45 min", "2700000000000|no|2700000000000|2700000000000|no|no|no|no|no|no"],
+  ["45sec", "45000000000|no|no|45000000000|45000000000*|no|no|no|no|no"],
+  ["+250 2.75sec", "no|no|no|252750000000|no|no|no|no|no|no"],
+  ["-24y 3600ns", "no|no|no|no|no|no|no|no|no|no"],
+  ["-45 s", "-45000000000|no|no|no|no|no|no|no|no|no"],
+  ["1.5days24min", "no|no|no|131040000000000|no|no|no|no|no|no"],
+  ["90d45.5 s", "no|no|no|7776045500000000|no|no|no|no|no|no"],
+  ["2.75days", "237600000000000|no|no|237600000000000|no|no|no|no|no|no"],
+  ["250us", "no|no|0|250000|1000000|250000|no|no|250000|no"],
+  ["90s24minutes", "no|no|no|1530000000000|90000000000*|no|no|no|no|no"],
+  ["1.5MS", "0|no|no|no|no|no|no|no|no|no"],
+  ["+2.752.75sec", "no|no|no|no|no|no|no|no|no|no"],
+  ["24ms", "0|24000000|24000000|24000000|24000000|24000000|24000000|no|24000000|24000000"],
+  ["+1.5S08S", "no|no|no|no|no|no|no|no|no|no"],
+  ["+0H2H", "no|no|no|no|no|no|no|no|no|no"],
+  ["90 h 2.75s", "no|no|no|324002750000000|no|no|no|no|no|no"],
+  ["45h2.75M24s", "no|no|no|7393974000000000|162000000000000*|no|no|no|no|no"],
+  ["+1.5us", "no|no|0|1000|no|1500|no|no|no|no"],
+  ["250s2s", "no|no|no|252000000000|250000000000*|252000000000|no|no|no|no"],
+  ["2.75d0h", "no|no|no|237600000000000|no|no|no|no|no|no"],
+  ["0 min24micros24s", "no|no|no|no|no|no|no|no|no|no"],
+  ["-0d", "0|no|0|no|no|no|no|no|0|0"],
+  ["+90sec08", "no|no|no|98000000000|no|no|no|no|no|no"],
+  ["2.75y3600m", "no|no|no|86999400000000000|no|no|no|no|no|no"],
+  ["08y08 m", "no|no|no|252461280000000000|no|no|no|no|no|no"],
+  ["250minutes 2h", "no|no|no|22200000000000|15000000000000*|no|no|no|no|no"],
+  ["2.75ns2S", "no|no|no|no|no|no|no|no|no|no"],
+  ["1.5 m.5m90s", "no|no|no|210000000000|no|no|no|no|no|no"],
+  ["3600H", "12960000000000000|no|no|no|no|no|no|no|12960000000000000|12960000000000000"],
+  ["-1.5m", "-90000000000|no|no|no|no|no|no|no|no|no"],
+  ["90 s", "90000000000|no|90000000000|90000000000|no|no|no|no|no|90000000000"],
+  ["90d.5ms 3600min", "no|no|no|7992000000500000|no|no|no|no|no|no"],
+  ["45S3600", "no|no|no|no|no|no|no|no|no|no"],
+  ["-250micros 45micros", "no|no|no|no|no|no|no|no|no|no"],
+  ["2S", "2000000000|no|no|no|no|no|no|no|2000000000|2000000000"],
+  ["+.5 s", "no|no|no|no|no|no|no|no|no|no"],
+  ["-250 min", "-15000000000000|no|no|no|no|no|no|no|no|no"],
+  ["08S 250MS", "no|no|no|no|no|no|no|no|no|no"],
+  ["3600hours.5 min", "no|no|no|12960030000000000|no|no|no|no|no|no"],
+  [".5 s", "0|no|500000000|500000000|no|no|no|no|no|no"],
+  ["250min 24S", "no|no|no|no|15000000000000*|no|no|no|no|no"],
+  ["+2us", "no|no|0|2000|no|2000|no|no|2000|no"],
+  ["+90h", "no|no|324000000000000|324000000000000|no|324000000000000|no|324000000000000|324000000000000|324000000000000"],
+  ["08days", "691200000000000|no|no|691200000000000|691200000000000*|no|no|no|no|no"],
+  ["3600 min 250ns", "no|no|no|no|no|no|no|no|no|no"],
+  ["2.75 min", "165000000000|no|165000000000|165000000000|no|no|no|no|no|no"],
+  [".5ns", "no|no|no|no|no|0|no|no|no|no"],
+  ["0w 2y", "no|no|no|63115200000000000|no|no|no|no|no|no"],
+  ["24 h45ms", "no|no|no|86400045000000|no|no|no|no|no|no"],
+  ["+1.5w 3600 m", "no|no|no|1123200000000000|no|no|no|no|no|no"],
+  ["+2.75days90s", "no|no|no|237690000000000|no|no|no|no|no|no"],
+  ["90D", "7776000000000000|no|no|no|no|no|no|no|7776000000000000|7776000000000000"],
+  ["+.5M08y", "no|no|no|no|no|no|no|no|no|no"],
+  ["250ms", "0|250000000|250000000|250000000|250000000|250000000|250000000|no|250000000|250000000"],
+  ["-1.5minutes0m", "no|no|no|no|no|no|no|no|no|no"],
+  ["45D", "3888000000000000|no|no|no|no|no|no|no|3888000000000000|3888000000000000"],
+  ["250 min", "15000000000000|no|15000000000000|15000000000000|no|no|no|no|no|no"],
+  ["+250s24minutes", "no|no|no|1690000000000|no|no|no|no|no|no"],
+  ["3600w1.5min3600minutes", "no|no|no|2177496090000000000|no|no|no|no|no|no"],
+  ["45y", "1420092000000000000|no|no|1420092000000000000|no|no|1419120000000000000|no|no|no"],
+  ["2.75 m", "165000000000|no|no|165000000000|no|no|no|no|no|no"],
+  ["+208S", "no|no|no|no|no|no|no|no|208000000000|208000000000"],
+  ["08m2.75 s3600micros", "no|no|no|no|480000000000*|no|no|no|no|no"],
+  ["45ms 2.75 min", "no|no|no|165045000000|45000000*|no|no|no|no|no"],
+  ["24days1.5us", "no|no|no|2073600000001000|2073600000000000*|no|no|no|no|no"],
+  ["24hours", "86400000000000|no|no|86400000000000|86400000000000*|no|no|no|no|no"],
+  ["+.5w24nanos", "no|no|no|no|no|no|no|no|no|no"],
+  ["-.5hours .5D", "no|no|no|no|no|no|no|no|no|no"],
+  ["+0 h2.75M", "no|no|no|7231950000000000|no|no|no|no|no|no"],
+  [".5S", "0|no|no|no|no|no|no|no|no|no"],
+  ["+2.75days2micros2.75nanos", "no|no|no|no|no|no|no|no|no|no"],
+  ["-250S45 h", "no|no|no|no|no|no|no|no|no|no"],
+  ["3600sec2d", "no|no|no|176400000000000|3600000000000*|no|no|no|no|no"],
+  ["-1.5H1.5us", "no|no|no|no|no|no|no|no|no|no"],
+  [".5minutes2.75us08MS", "no|no|no|no|no|no|no|no|no|no"],
+  ["250 s", "250000000000|no|250000000000|250000000000|no|no|no|no|no|250000000000"],
+  ["45d 90H 24us", "no|no|no|no|no|no|no|no|no|no"],
+  [".5micros0M", "no|no|no|no|no|no|no|no|no|no"],
+  ["+45h.5h", "no|no|no|163800000000000|no|163800000000000|no|no|no|no"],
+  ["+.5S", "no|no|no|no|no|no|no|no|no|no"],
+  ["+45 m.5 h", "no|no|no|4500000000000|no|no|no|no|no|no"],
+  ["+90MS3600w", "no|no|no|no|no|no|no|no|no|no"],
+  ["2 24 min", "no|no|no|1442000000000|no|no|no|no|no|no"],
+  ["24sec", "24000000000|no|no|24000000000|24000000000*|no|no|no|no|no"],
+  ["90 m45 s", "no|no|no|5445000000000|no|no|no|no|no|no"],
+  ["2y", "63115200000000000|no|no|63115200000000000|no|no|63072000000000000|no|no|no"],
+  ["2.75M 08minutes", "no|no|no|7232430000000000|no|no|no|no|no|no"],
+  ["2sec2.75w", "no|no|no|1663202000000000|2000000000*|no|no|no|no|no"],
+  [".5minutes 3600min", "no|no|no|216030000000000|no|no|no|no|no|no"],
+  ["250s3600nanos", "no|no|no|no|250000000000*|no|no|no|no|no"],
+  ["3600 s", "3600000000000|no|3600000000000|3600000000000|no|no|no|no|no|3600000000000"],
+  ["-250nanos", "no|no|no|no|no|no|no|no|no|no"],
+  ["-250minutes2min", "no|no|no|no|no|no|no|no|no|no"],
+  ["+1.5D", "no|no|no|no|no|no|no|no|no|no"],
+  ["-90days.5micros", "no|no|no|no|no|no|no|no|no|no"],
+  ["45ms24h", "no|no|no|86400045000000|45000000*|86400045000000|no|no|no|no"],
+  ["250 h", "900000000000000|no|900000000000000|900000000000000|no|no|no|no|no|900000000000000"],
+  ["-45min 250us", "no|no|no|no|no|no|no|no|no|no"],
+  ["0ms250", "no|250000000000|no|250000000000|0*|no|no|no|no|no"],
+  ["3600d2.75", "no|no|no|311040002750000000|no|no|no|no|no|no"],
+  ["45min 2408us", "no|no|no|2700002408000|2700000000000*|no|no|no|no|no"],
+  [".5ms 08micros", "no|no|no|no|no|no|no|no|no|no"],
+  ["2ms08y2H", "no|no|no|no|2000000*|no|no|no|no|no"],
+  ["-2.75 min 08 s", "no|no|no|no|no|no|no|no|no|no"],
+  ["08 min 250h", "no|no|no|900480000000000|no|no|no|no|no|no"],
+  [".5minutes", "30000000000|no|no|30000000000|no|no|no|no|no|no"],
+  ["2D24 min", "no|no|no|no|no|no|no|no|no|no"],
+  ["08sec.5sec", "no|no|no|8500000000|8000000000*|no|no|no|no|no"],
+  ["2m.5micros", "no|no|no|no|120000000000*|no|no|no|no|no"],
+  ["3600micros45 min", "no|no|no|no|216000000000000*|no|no|no|no|no"],
+  ["-1.5 min", "-90000000000|no|no|no|no|no|no|no|no|no"],
+  ["-08 h 0h", "no|no|no|no|no|no|no|no|no|no"],
+  ["-24d", "-2073600000000000|no|no|no|no|no|no|no|-2073600000000000|no"],
+  ["1.5ns", "no|no|no|no|no|1|no|no|no|no"],
+  [".5d24", "no|no|no|43224000000000|no|no|no|no|no|no"],
+  ["250 m", "15000000000000|no|no|15000000000000|no|no|no|no|no|15000000000000"],
+  ["+2.75micros", "no|no|no|no|no|no|no|no|no|no"],
+  ["+45sec", "no|no|no|45000000000|no|no|no|no|no|no"],
+  ["2 s 24ms45ns", "no|no|no|no|no|no|no|no|no|no"],
+  ["2.75nanos", "no|no|no|no|no|no|no|no|no|no"],
+  ["1.5d", "129600000000000|no|129600000000000|129600000000000|no|no|no|129600000000000|no|no"],
+  ["90H3600s", "no|no|no|no|no|no|no|no|no|no"],
+  ["2.75w", "1663200000000000|no|no|1663200000000000|no|no|no|no|no|no"],
+  ["0y", "0|no|no|0|no|no|0|no|no|no"],
+  ["+1.5h250d 2S", "no|no|no|no|no|no|no|no|no|no"],
+  ["08S 1.5w", "no|no|no|no|no|no|no|no|no|no"],
+  ["2h90h", "no|no|no|331200000000000|7200000000000*|331200000000000|no|no|no|no"],
+  ["3600D 90sec", "no|no|no|no|no|no|no|no|no|no"],
+  ["250 min2.75 min", "no|no|no|15165000000000|no|no|no|no|no|no"],
+  ["24 s 250hours", "no|no|no|900024000000000|no|no|no|no|no|no"],
+  ["5\u00a0min", "no|no|no|no|no|no|no|no|no|no"],
+  ["5\u00a0m", "no|no|no|no|no|no|no|no|no|no"],
+  ["5\u2009min", "no|no|no|no|no|no|no|no|no|no"],
+  ["5\u202fm", "no|no|no|no|no|no|no|no|no|no"],
+  ["5\u3000min", "no|no|no|no|no|no|no|no|no|no"],
+  ["5\ufeffm", "no|no|no|no|no|no|no|no|no|no"],
+  ["5\u0085m", "no|no|no|no|no|no|no|no|no|no"],
+  ["5\u000bmin", "no|no|300000000000|no|no|no|no|no|no|no"],
+  ["5\fm", "no|no|no|no|no|no|no|no|no|300000000000"],
+  ["5\tmin", "no|no|300000000000|300000000000|no|no|no|no|no|no"],
+  ["5\tm", "no|no|no|300000000000|no|no|no|no|no|300000000000"],
+  ["1h\u00a030m", "no|no|no|no|3600000000000*|no|no|no|no|no"],
+  ["\u00a05m", "no|no|no|no|no|no|no|no|no|no"],
+  ["5m\u00a0", "no|no|no|no|300000000000*|no|no|no|no|no"],
+  ["1.51h", "5436000000000|no|5460000000000|5436000000000|no|5436000000000|no|5436000000000|no|no"],
+  ["1.51min", "90000000000|no|91000000000|90600000000|no|no|no|no|no|no"],
+  ["1.0001h", "3600000000000|no|3600000000000|3600360000000|no|3600360000000|no|3600360000000|no|no"],
+  ["1.51d", "130464000000000|no|129600000000000|130464000000000|no|no|no|130464000000000|no|no"],
+  ["1.51s", "1000000000|no|1510000000|1510000000|no|1510000000|no|1510000000|no|no"],
+  ["1.51ms", "0|no|2000000|1510000|no|1510000|no|no|no|no"],
+  ["1e-310", "no|no|no|no|no|no|no|1|no|no"],
+  ["5e-324", "no|no|no|no|no|no|no|1|no|no"],
+  ["2e-308", "no|no|no|no|no|no|no|1|no|no"],
+  ["3e-308", "no|no|0|no|no|no|no|1|no|no"],
+  ["1e-310d", "no|no|no|no|no|no|no|1|no|no"],
+  ["1e-323h", "no|no|no|no|no|no|no|1|no|no"],
+  ["010min", "600000000000|no|480000000000|600000000000|600000000000*|no|no|no|no|no"],
+  ["0x10min", "no|no|960000000000|no|no|no|no|no|no|no"],
+  ["010h", "36000000000000|36000000000000|28800000000000|36000000000000|36000000000000|36000000000000|36000000000000|36000000000000|36000000000000|36000000000000"],
+  ["0x10h", "no|no|57600000000000|no|no|no|no|57600000000000|no|no"],
+  ["0x10ms", "no|no|16000000|no|no|no|no|no|no|no"],
+  ["010.5min", "630000000000|no|630000000000|630000000000|no|no|no|no|no|no"],
+  ["500\u00b5s", "no|no|no|500000|no|500000|no|no|no|no"],
+  ["500\u03bcs", "no|no|no|500000|no|500000|no|no|no|no"],
+  ["1500\u00b5s", "no|no|no|1500000|no|1500000|no|no|no|no"],
+  ["99\u00b5s", "no|no|no|99000|no|99000|no|no|no|no"],
+  ["5s\u000b5s", "no|no|no|10000000000|5000000000*|no|no|no|no|no"],
+  ["5s\f5s", "no|no|no|10000000000|5000000000*|no|no|no|no|no"],
+  ["5 \u000b5", "no|no|no|10000000000|no|no|no|no|no|no"],
+  ["5 \f5m", "no|no|no|305000000000|no|no|no|no|no|no"],
+  ["5s\u000b-0", "no|no|no|5000000000|5000000000*|no|no|no|no|no"],
+  ["5s\u000b-5s", "no|no|no|no|5000000000*|no|no|no|no|no"],
+  ["5s\u000b.5s", "no|no|no|no|5000000000*|no|no|no|no|no"],
+  ["\u00015m", "no|no|no|no|no|no|no|no|no|300000000000"],
+  ["\u001f5s", "no|no|no|no|no|no|no|no|no|5000000000"],
+  ["5m\u0001", "no|no|no|no|300000000000*|no|no|no|no|no"],
+  ["5\u0001m", "no|no|no|no|no|no|no|no|no|300000000000"],
+  ["999us", "no|no|1000000|999000|1000000|999000|no|no|999000|no"],
+  ["999999ns", "no|no|no|no|no|999999|no|no|999999|no"],
+  ["1e-9", "no|no|0|no|no|no|no|1|no|no"],
+  ["4e-10", "no|no|0|no|no|no|no|1|no|no"],
+  ["9999999999999999999999999999999999999999", "10000000000000000719354278919532445696000000000|no|no|no|na|no|no|max|no|no"],
+  ["0000000000000000000000000000000000000005", "0|5000000000|5000000|5000000000|5000000*|no|no|5000000000|5000000|no"],
+  ["90s", "90000000000|90000000000|90000000000|90000000000|90000000000|90000000000|90000000000|90000000000|90000000000|90000000000"]
+];
+/* FIXTURE-END */
+/* The summary line, worked out by hand from the rows. */
+var DRAWN = [["docker", "500us", "Dockerdocker run --health-interval|500 µs (0.5 ms)Read, then refused"], ["nginx", "120", "nginxproxy_read_timeout|2 minutes (120,000 ms)Accepted"]];
+var CELLS = [
+  ["Docker", "no|1 min 30 s|5 min|no|no|no|1 h 30 min|1 h 30 min|no"],
+  ["nginx", "2 min|1 min 30 s|5 min|no|no|1 d|no|1 h 30 min|no"],
+  ["PostgreSQL", "120 ms|1 min 30 s|no|5 min|no|1 d|1 h 30 min|no|no"]
+];
+var HEADLINES = [
+  ["120", "“120” is read 3 different ways by the 7 settings that accept it."],
+  ["500us", "“500us” is read 3 different ways by the 4 settings that accept it. Docker reads it, then refuses it."],
+  ["1ns", "Only Spring Boot accepts “1ns”. Docker reads it, then refuses it."],
+  ["1.5ns", "Only Docker reads “1.5ns” as a value. No setting keeps it."],
+  ["0x1.8", "No setting worked out here accepts “0x1.8”. 2 not worked out here."],
+  ["5\u00a0m", "None of the ten settings accepts “5\u00a0m”. The text contains a special space, such as a non-breaking one."]
+];
+/* What the page shows: length or words, then the status line. Expected values were worked out by hand from each project's
+   source or documentation. */
+var OUTCOMES = [
+  ["jsonwebtoken", "120", "0 seconds, already expired|Accepted, expired at once"], ["jsonwebtoken", "1500", "1 second|Accepted"], ["jsonwebtoken", "1M", "1 minute|Accepted"],
+  ["jsonwebtoken", "0", "0 seconds, already expired|Accepted, expired at once"], ["jsonwebtoken", "-1h", "in the past, already expired|Accepted, expired at once"], ["jsonwebtoken", "1h30m", "Refused|Not accepted"],
+  ["nginx", "120", "2 minutes|Accepted"], ["nginx", "0", "0, times out at once|Accepted"], ["nginx", "1M", "Refused|Not accepted"], ["nginx", "1h 30m", "1 hour 30 minutes|Accepted"],
+  ["postgres", "120", "120 ms|Accepted"], ["postgres", "0", "no limit|Accepted"], ["postgres", "100us", "no limit|Accepted"], ["postgres", "5m", "Refused|Not accepted"], ["postgres", "-1", "Refused|Not accepted"], ["postgres", "25d", "Refused|Not accepted"], ["postgres", "0x1.8", "Not worked out|No fixed answer here"], ["postgres", "0b1", "Not worked out|No fixed answer here"],
+  ["systemd", "0", "0, stopped at once|Accepted"], ["systemd", "infinity", "no limit|Accepted"], ["systemd", "1M", "30 days 10 hours 30 minutes|Accepted"], ["systemd", "-1", "Line ignored|This line sets no limit"],
+  ["haproxy", "0", "no limit|Accepted, with a warning"], ["haproxy", "50", "50 ms|Accepted, with a warning"], ["haproxy", "1h30m", "1 hour|Partly dropped, with a warning"], ["haproxy", "25d", "Refused|Not accepted"],
+  ["docker", "0", "0, not set|Accepted"], ["docker", "500us", "500 µs|Read, then refused"], ["docker", "999us", "999 µs|Read, then refused"], ["docker", "1ms", "1 ms|Accepted"], ["docker", "1d", "Refused|Not accepted"], ["docker", "-1s", "Refused|Not accepted"], ["docker", "-0s", "0, not set|Accepted"],
+  ["prometheus", "0", "0, not set|Accepted"], ["prometheus", "120", "Refused|Not accepted"], ["prometheus", "1y", "365 days|Accepted"],
+  ["timeout", "0", "no limit|Accepted"], ["timeout", "infinity", "the longest timer it has|Accepted"], ["timeout", "1e-400", "1 ns|Accepted"], ["timeout", "-1", "Refused|Not accepted"],
+  ["spring", "0", "no limit|Accepted"], ["spring", "-1", "no limit|Accepted"], ["spring", "500us", "no limit|Accepted"], ["spring", "1500us", "1 ms|Accepted"], ["spring", "PT5M", "5 minutes|Accepted"], ["spring", "9223372036854775807s", "106,751,991,167,300 days 15 hours 30 minutes 7 seconds|Read, then refused"],
+  ["elastic", "0", "no automatic refresh|Accepted"], ["elastic", "-1", "no automatic refresh|Accepted"], ["elastic", "500micros", "no automatic refresh|Accepted"], ["elastic", "1M", "Refused|Not accepted"], ["elastic", "120", "Refused|Not accepted"], ["elastic", "5\u00a0m", "Refused|Not accepted"],
+  ["postgres", "5\u00a0min", "Refused|Not accepted"], ["postgres", "1e-310", "Refused|Not accepted"], ["postgres", "1.51h", "1 hour 31 minutes|Accepted"], ["postgres", "010min", "8 minutes|Accepted"]
+];
+(function () {
+  "use strict";
+  var $ = function (id) { return document.getElementById(id); };
+  function el(tag, text, cls) { var e = document.createElement(tag); if (text) { e.textContent = text; } if (cls) { e.className = cls; } return e; }
+  function commas(b) { return String(b).replace(/\B(?=(\d{3})+$)/g, ","); }
+  /* Exact length in the units people read. No months or years, because their length depends on who is asked. */
+  var PARTS = [[86400000000000n, " day", "d"], [3600000000000n, " hour", "h"], [60000000000n, " minute", "min"], [1000000000n, " second", "s"], [1000000n, " ms", "ms"], [1000n, " µs", "µs"], [1n, " ns", "ns"]];
+  function human(ns, brief) {
+    var out = [];
+    PARTS.forEach(function (p, i) { var n = ns / p[0]; ns %= p[0]; if (n > 0n) { out.push(commas(n) + (brief ? " " + p[2] : p[1] + (i < 4 && n !== 1n ? "s" : ""))); } });
+    return out.join(" ") || "0 " + (brief ? "s" : "seconds");
+  }
+  function millis(ns) { var f = String(ns % 1000000n).padStart(6, "0").replace(/0+$/, ""); return commas(ns / 1000000n) + (f ? "." + f : "") + " ms"; }
+  function length(r) { return r.use !== undefined ? r.use : r.ns; }
+  function shown(r) {
+    if (r.text) { return r.text; }
+    if (r.ns !== null) { return human(length(r)); }
+    return { refused: "Refused", ignored: "Line ignored", na: "Not worked out" }[r.st];
+  }
+  var CLS = { ok: "ok", warn: "warn", refused: "err", ignored: "err", na: "info" };
+  var LABEL = { ok: "Accepted", refused: "Not accepted", ignored: "This line sets no limit", na: "No fixed answer here" };
+
+  function label(r) { return r.label || LABEL[r.st]; }
+  function names(list) { return list.length < 2 ? list.join("") : list.slice(0, -1).join(", ") + " and " + list[list.length - 1]; }
+  /* The ten results and the summary line. A setting that reads the string and then refuses it is named, not counted. */
+  function compare(s) {
+    var all = Parsers.map(function (p) { var r = p.read(s); return { p: p, r: r, key: shown(r) }; });
+    var read = all.filter(function (x) { return x.r.st === "ok" || x.r.st === "warn"; }), open = all.filter(function (x) { return x.r.st === "na"; }).length;
+    var kept = read.filter(function (x) { return !x.r.refusedLater; }), late = read.filter(function (x) { return x.r.refusedLater; }).map(function (x) { return x.p.name; });
+    var base = kept.length ? kept : read, n = base.length, ways = new Set(base.map(function (x) { return x.key; })).size, words = base.some(function (x) { return x.r.text; });
+    var q = "“" + s + "”", h;
+    if (n === 0) { h = (open ? "No setting worked out here accepts " : "None of the ten settings accepts ") + q + "."; }
+    else if (ways > 1) { h = q + " is read " + (words ? ways + " different ways" : "as " + ways + " different lengths") + (n === 10 ? " by all ten settings." : " by the " + n + " settings that " + (kept.length ? "accept" : "read") + " it."); }
+    else if (n === 10 && kept.length) { h = "All ten settings accept " + q + ", all the same way."; }
+    else if (n === 1) { h = (open ? "" : "Only ") + base[0].p.name + (kept.length ? " accepts " + q + "." : " reads " + q + " as a value."); }
+    else { h = n + " of the ten settings " + (kept.length ? "accept " : "read ") + q + ", all the same way."; }
+    if (n > 0 && !kept.length) { h += " No setting keeps it."; }
+    else if (late.length) { h += " " + names(late) + (late.length === 1 ? " reads it, then refuses it." : " read it, then refuse it."); }
+    if (open) { h += " " + open + " not worked out here."; }
+    if (/[\u0085\u00a0\u1680\u2000-\u200b\u2028\u2029\u202f\u205f\u3000\ufeff]/.test(s)) { h += " The text contains a special space, such as a non-breaking one."; }
+    return { all: all, headline: h };
+  }
+  function draw(x) {
+    var p = x.p, r = x.r, key = x.key, tr = el("tr"), th = el("th"), td = el("td");
+    th.scope = "row"; th.append(el("span", p.name), el("br"), el("code", p.setting));
+    td.append(el("span", key, "num"));
+    if (!r.text && r.ns !== null && millis(length(r)) !== key) { td.append(el("span", " (" + millis(length(r)) + ")", "soft")); }
+    td.append(el("span", label(r), "st " + (r.refusedLater ? "err" : r.tone || CLS[r.st])));
+    var why = el("td", r.why);
+    /* Explicit roles keep the table readable to screen readers when the phone layout stacks it. */
+    tr.setAttribute("role", "row"); th.setAttribute("role", "rowheader"); td.setAttribute("role", "cell"); why.setAttribute("role", "cell");
+    tr.append(th, td, why);
+    return tr;
+  }
+  function render() {
+    /* Ordinary spaces only: a pasted special space stays in, because the real parsers see it too. */
+    var s = $("dur").value.replace(/^[ \t\n\r\f\v]+|[ \t\n\r\f\v]+$/g, ""), rows = $("rows"), groups = $("groups");
+    rows.textContent = ""; groups.textContent = ""; $("detail").hidden = s === "";
+    if (s === "") { $("headline").textContent = "Type a duration to compare."; return; }
+    var by = new Map(), result = compare(s);
+    result.all.forEach(function (x) {
+      rows.append(draw(x));
+      if (!by.has(x.key)) { by.set(x.key, []); }
+      by.get(x.key).push(x.p.name + (x.r.refusedLater ? " (then refused)" : ""));
+    });
+    $("headline").textContent = result.headline;
+    /* Map order is row order, and the sort keeps it for groups of equal size. */
+    Array.from(by).sort(function (a, b) { return b[1].length - a[1].length; }).forEach(function (g) {
+      var li = el("li"); li.append(el("span", g[0], "num"), ": " + g[1].join(", ")); groups.append(li);
+    });
+  }
+
+  ["120", "5m", "1M", "1d", "1.5h", "1h30m", "5min", "500ms", "0", "-1", "infinity"].forEach(function (x) {
+    var b = el("button", x); b.type = "button";
+    b.addEventListener("click", function () { $("dur").value = x; render(); });
+    $("examples").append(b);
+  });
+
+  var COLS = ["120", "90s", "5m", "5min", "1M", "1d", "1.5h", "1h30m", "PT5M"], mx = $("matrix"), hr = el("tr");
+  var c0 = el("th", "System"); c0.scope = "col"; hr.append(c0);
+  COLS.forEach(function (c) { var t = el("th", c); t.scope = "col"; hr.append(t); });
+  var th = el("thead"), tb = el("tbody"); th.append(hr); mx.append(th, tb);
+  Parsers.forEach(function (p) {
+    var tr = el("tr"), h = el("th", p.name); h.scope = "row"; tr.append(h);
+    COLS.forEach(function (c) {
+      var r = p.read(c), v = r.ns !== null ? human(length(r), true) : "no";
+      tr.append(el("td", v + (r.st === "warn" ? " *" : ""), r.st === "warn" ? "warn" : r.ns === null ? "err" : ""));
+    });
+    tb.append(tr);
+    p.src.forEach(function (x) { var li = el("li"), a = el("a", x[0]); a.href = x[1]; a.rel = "noopener"; li.append(a); $("sources").append(li); });
+  });
+
+  function outcome(id, s) { var r = Parsers.find(function (p) { return p.id === id; }).read(s); return shown(r) + "|" + label(r); }
+  /* Every stored result, and the planted wrong ones, go through this one comparison. GNU timeout rounds its number by less
+     than one part in 10^15, so its values are equal when they are that close or 1 ns apart. 0 means no limit, so it only equals 0. */
+  function same(id, got, want) {
+    if (got === want) { return true; }
+    if (id !== "timeout" || (got === "0") !== (want === "0") || !/^\d+$/.test(got) || !/^\d+$/.test(want)) { return false; }
+    var a = BigInt(got), b = BigInt(want), E15 = 10n ** 15n;
+    return (a > b ? a - b : b - a) * E15 <= (b > E15 ? b : E15);
+  }
+  function failures(list) {
+    return list.filter(function (c) { return !same(c[0], c[2], c[3]); }).map(function (c) { return c[0] + " on " + c[1] + ": got " + c[2] + ", expected " + c[3]; });
+  }
+  /* FIXTURE holds what the projects' own parsers answered. "na" marks the ones this page does not work out. */
+  var stored = [], left = 0, next = [];
+  FIXTURE.forEach(function (f) {
+    f[1].split("|").forEach(function (want, i) {
+      var got = token(Parsers[i].read(f[0]));
+      if (want === "na" && got === "na") { left++; } else { stored.push([Parsers[i].id, f[0], got, want]); }
+    });
+  });
+  /* The numbers in the text above, the drawn rows and the second table are checked too. */
+  var said = /on (\d+) test strings.* all ([\d,]+) comparisons/.exec($("checked").textContent) || [];
+  next.push(["text", "strings", String(FIXTURE.length), said[1]], ["text", "comparisons", commas(stored.length), said[2]]);
+  DRAWN.forEach(function (x) { next.push(["row", x[1], Array.from(draw(compare(x[1]).all.find(function (y) { return y.p.id === x[0]; })).cells).slice(0, 2).map(function (c) { return c.textContent; }).join("|"), x[2]]); });
+  CELLS.forEach(function (x) { next.push(["table", x[0], Array.from(tb.rows).map(function (t) { return Array.from(t.cells).map(function (c) { return c.textContent; }).join("|"); }).find(function (t) { return t.indexOf(x[0] + "|") === 0; }), x[0] + "|" + x[1]]); });
+  OUTCOMES.forEach(function (o) { next.push([o[0], o[1], outcome(o[0], o[1]), o[2]]); });
+  HEADLINES.forEach(function (x) { next.push(["summary", x[0], compare(x[0]).headline, x[1]]); });
+  var bad = failures(stored), wrong = failures(next), fail = bad.concat(wrong);
+  var caught = failures([["nginx", "planted", outcome("nginx", "120"), "a wrong answer"], ["timeout", "planted", "120000000002", "120000000000"]]).length === 2;
+  $("selftest").textContent = commas(stored.length - bad.length) + " of " + commas(stored.length) + " parser comparisons match in your browser, and " + left + " are left out. "
+    + (next.length - wrong.length) + " of " + next.length + " checks of the next step, the summary line and the tables match. "
+    + (caught ? "Two wrong answers planted on purpose were caught." : "A wrong answer planted on purpose was NOT caught, so this test cannot be trusted.")
+    + (fail.length ? " Failed: " + fail.slice(0, 20).join("; ") + (fail.length > 20 ? "; and " + (fail.length - 20) + " more" : "") : "");
+  $("selftest").className = !fail.length && caught ? "ok" : "err";
+
+  $("dur").addEventListener("input", render);
+  render();
+})();
+</script>
+</body>
+</html>
